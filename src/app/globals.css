@@ -1,35 +1,37 @@
 :root {
   /* Palisades Tahoe-style palette */
   --brand-indigo: #271a57;
-  --brand-indigo-dark: #191138;
   --brand-orange: #ff5e00;
-  --brand-lilac: #b9b0dd;
+  --bar: #262626;
 
-  --status-open: #1e8a4c;
+  --status-open: #1e9e4a;
   --status-hold: #e2a400;
-  --status-closed: #d0342c;
-  --status-scheduled: #9a96ad;
+  --status-closed: #e0201b;
+  --status-scheduled: #9a9a9a;
 
-  --bg: #ffffff;
-  --surface-muted: #f1eff8;
-  --border: #e4e1ef;
-  --text: #271a57;
-  --text-muted: #6b6488;
+  --bg: #f4f4f4;
+  --panel: #ffffff;
+  --surface-muted: #ececec;
+  --border: #e2e2e2;
+  --text: #222222;
+  --text-muted: #666666;
   --chart-bar: #271a57;
-  --chart-grid: #e4e1ef;
+  --chart-grid: #e2e2e2;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #120c2b;
-    --surface-muted: #221a47;
-    --border: #2f2660;
-    --text: #f2f0fa;
-    --text-muted: #aaa3c9;
+    --bar: #000000;
+    --bg: #141414;
+    --panel: #1f1f1f;
+    --surface-muted: #2b2b2b;
+    --border: #333333;
+    --text: #f2f2f2;
+    --text-muted: #aaaaaa;
     --chart-bar: #b9b0dd;
-    --chart-grid: #2f2660;
+    --chart-grid: #333333;
     --status-open: #3fbf73;
-    --status-closed: #ef5a4f;
+    --status-closed: #ff4a3d;
   }
 
   html {
@@ -78,7 +80,7 @@ a {
   white-space: nowrap;
   padding: 0.35rem 0.6rem;
   border-radius: 6px;
-  background: var(--brand-indigo-dark);
+  background: var(--bar);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 500;

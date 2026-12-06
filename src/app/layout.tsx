@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { Inter, Oswald } from "next/font/google";
+import { Montserrat } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-body" });
-const oswald = Oswald({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-display" });
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800", "900"],
+  variable: "--font-body",
+});
 
 export const metadata: Metadata = {
   title: "GoneDownLa · Is the Base to Base gondola running?",
@@ -18,7 +21,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${oswald.variable}`}>{children}</body>
+      <body className={montserrat.variable}>{children}</body>
     </html>
   );
 }

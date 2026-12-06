@@ -12,8 +12,8 @@ import {
   type UptimeStats,
 } from "@/db/query";
 import type { SelectStatus } from "@/db/schema";
-import BehindTheScenesInfo from "@/components/BehindTheScenesInfo";
 import Logo from "@/components/Logo";
+import StatTiles from "@/components/StatTiles";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 
@@ -83,53 +83,27 @@ export default async function Home() {
   );
   const todayKey = formatTahoe(now, "yyyy-MM-dd");
 
-  const allTimePct = percent(stats.openCount, stats.withinHoursCount);
+  const todayRow = daily.find((d) => d.day === todayKey);
 
   return (
     <>
+      <div className={styles.notice}>
+        Unofficial tracker. Not affiliated with or endorsed by Palisades Tahoe.
+      </div>
       <header className={styles.topbar}>
         <div className={styles.wrap}>
           <span className={styles.brand}>
-            <Logo size={44} />
-            <span className={styles.wordmark}>GoneDownLa</span>
+            <Logo size={46} />
+            <span className={styles.wordmark}>
+              GoneDown<span>La</span>
+            </span>
           </span>
         </div>
       </header>
 
-      <section className={styles.hero}>
-        <div className={styles.wrap}>
-          <p className={styles.eyebrow}>The Base to Base gondola is</p>
-          <h1 className={`${styles.headline} ${styles[`kind_${kind}`]}`}>
-            {actualRaw ? HEADLINES[kind] : "Unknown"}
-          </h1>
-          <p className={styles.verdict}>
-            <span className={`${styles.verdictDot} ${styles[`tone_${v.tone}`]}`} aria-hidden="true" />
-            {v.text}
-          </p>
-          <dl className={styles.facts}>
-            <div>
-              <dt>Planned</dt>
-              <dd>{planned.closedForSeason ? "Closed for season" : `${planned.open} – ${planned.close}`}</dd>
-            </div>
-            <div>
-              <dt>Actual</dt>
-              <dd>{actualLabel}</dd>
-            </div>
-            <div>
-              <dt>Updated</dt>
-              <dd>
-                {lift
-                  ? formatTahoe(now, "h:mm a")
-                  : actualAsOf
-                    ? `${formatTahoe(actualAsOf, "MMM d, h:mm a")} (feed down)`
-                    : "Feed down"}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
       <main className={`${styles.wrap} ${styles.main}`}>
+        <h1 className={styles.pageTitle}>Base to Base Gondola</h1>
+
         {!historyOk && (
           <p className={styles.banner} role="status">
             History is temporarily unavailable.
@@ -137,44 +111,65 @@ export default async function Home() {
         )}
 
         <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Today</h2>
-          <TodayTimeline
-            polls={today}
-            plannedOpen={planned.closedForSeason ? null : planned.open}
-            plannedClose={planned.closedForSeason ? null : planned.close}
-            now={now.toISOString()}
-          />
+          <h2 className={styles.bar}>Right now</h2>
+          <div className={styles.panel}>
+            <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>
+              {actualRaw ? HEADLINES[kind] : "Unknown"}
+            </p>
+            <p className={styles.verdict}>
+              <span className={`${styles.dot} ${styles[`tone_${v.tone}`]}`} aria-hidden="true" />
+              {v.text}
+            </p>
+            <p className={styles.updated}>
+              {lift
+                ? `${actualLabel} · live from the lift feed at ${formatTahoe(now, "h:mm a")}`
+                : actualAsOf
+                  ? `Feed unavailable · last seen ${actualLabel.toLowerCase()} at ${formatTahoe(actualAsOf, "MMM d, h:mm a")}`
+                  : "Feed unavailable and no history yet"}
+            </p>
+          </div>
+        </section>
+
+        <StatTiles
+          allTime={percent(stats.openCount, stats.withinHoursCount)}
+          last7={last7Pct}
+          today={todayRow ? percent(todayRow.openCount, todayRow.withinHoursCount) : null}
+          count={stats.count}
+          since={stats.firstStatusDate}
+        />
+
+        <section className={styles.section}>
+          <h2 className={styles.bar}>
+            Today: planned vs actual
+            <span className={styles.barNote}>{formatTahoe(now, "EEEE, MMM d")}</span>
+          </h2>
+          <div className={styles.panel}>
+            <TodayTimeline
+              polls={today}
+              plannedOpen={planned.closedForSeason ? null : planned.open}
+              plannedClose={planned.closedForSeason ? null : planned.close}
+              now={now.toISOString()}
+            />
+          </div>
         </section>
 
         <section className={styles.section}>
-          <div className={styles.sectionHead}>
-            <h2 className={styles.sectionTitle}>Uptime</h2>
-            <p className={styles.uptimeNumbers}>
-              <span>
-                <strong>{allTimePct === null ? "—" : `${allTimePct}%`}</strong> all time
-              </span>
-              <span>
-                <strong>{last7Pct === null ? "—" : `${last7Pct}%`}</strong> last 7 days
-              </span>
-            </p>
+          <h2 className={styles.bar}>
+            Last 30 days
+            <span className={styles.barNote}>Share of planned hours open</span>
+          </h2>
+          <div className={styles.panel}>
+            <DailyHistory days={daily} todayKey={todayKey} />
           </div>
-          <DailyHistory days={daily} todayKey={todayKey} />
         </section>
 
-        <BehindTheScenesInfo
-          count={stats.count}
-          withinHoursCount={stats.withinHoursCount}
-          openCount={stats.openCount}
-          firstStatusDate={stats.firstStatusDate}
-          statuses={recent}
-        />
       </main>
 
       <footer className={styles.footer}>
         <div className={styles.wrap}>
           <p>
-            Unofficial fan project, not affiliated with Palisades Tahoe. Checked every 5 minutes from the
-            resort&apos;s public lift feed.
+            GoneDownLa is an unofficial fan project, not affiliated with Palisades Tahoe. Status is checked every
+            5 minutes from the resort&apos;s public lift feed.
           </p>
         </div>
       </footer>
