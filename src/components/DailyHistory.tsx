@@ -32,9 +32,9 @@ export default function DailyHistory({
 
   return (
     <div>
-      <div className={styles.chart} role="img" aria-label="Daily uptime for the last 30 days, see table below">
+      <div className={styles.chart} role="img" aria-label={`Daily uptime for the last ${span} days: ${withData.map((d) => `${format(d.date, "MMM d")} ${d.pct}%`).join(", ")}`}>
         <div className={styles.chartGrid} aria-hidden="true">
-          {[100, 50, 0].map((g) => (
+          {[100, 0].map((g) => (
             <div key={g} className={styles.chartGridLine} style={{ bottom: `${g}%` }}>
               <span>{g}%</span>
             </div>
@@ -67,37 +67,11 @@ export default function DailyHistory({
       <div className={styles.chartAxis} aria-hidden="true">
         {slots.map((s, i) => (
           <span key={s.key}>
-            {i === slots.length - 1 ? "Today" : (span - 1 - i) % 7 === 0 ? format(s.date, "MMM d") : ""}
+            {i === slots.length - 1 ? "Today" : i === 0 ? format(s.date, "MMM d") : ""}
           </span>
         ))}
       </div>
 
-      <details className={styles.tableToggle}>
-        <summary>Show as table</summary>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Uptime</th>
-              <th scope="col">Checks open / in planned hours</th>
-            </tr>
-          </thead>
-          <tbody>
-            {withData
-              .slice()
-              .reverse()
-              .map((s) => (
-                <tr key={s.key}>
-                  <td>{format(s.date, "EEE, MMM d")}</td>
-                  <td>{s.pct}%</td>
-                  <td>
-                    {s.row!.openCount} / {s.row!.withinHoursCount}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </details>
     </div>
   );
 }

@@ -18,9 +18,9 @@ export default function BehindTheScenesInfo({
   withinHoursCount: number;
 }) {
   return (
-    <details className={`${styles.card} ${styles.behind}`}>
+    <details className={styles.behind}>
       <summary>
-        <span className={styles.sectionTitle}>Behind the scenes</span>
+        Behind the scenes
       </summary>
       {count === 0 ? (
         <p>No checks recorded yet.</p>

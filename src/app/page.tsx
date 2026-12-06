@@ -13,8 +13,7 @@ import {
 } from "@/db/query";
 import type { SelectStatus } from "@/db/schema";
 import BehindTheScenesInfo from "@/components/BehindTheScenesInfo";
-import Ridgeline from "@/components/Ridgeline";
-import StatTiles from "@/components/StatTiles";
+import Logo from "@/components/Logo";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 
@@ -83,85 +82,62 @@ export default async function Home() {
     last7.reduce((n, d) => n + d.withinHoursCount, 0)
   );
   const todayKey = formatTahoe(now, "yyyy-MM-dd");
-  const todayRow = daily.find((d) => d.day === todayKey);
+
+  const allTimePct = percent(stats.openCount, stats.withinHoursCount);
 
   return (
     <>
       <header className={styles.topbar}>
         <div className={styles.wrap}>
-          <span className={styles.wordmark}>
-            Gone<span>Down</span>La
+          <span className={styles.brand}>
+            <Logo size={44} />
+            <span className={styles.wordmark}>GoneDownLa</span>
           </span>
-          <span className={styles.tagline}>Unofficial Base to Base gondola tracker</span>
         </div>
       </header>
 
       <section className={styles.hero}>
-        <Ridgeline className={styles.ridge} />
-        <div className={`${styles.wrap} ${styles.heroInner}`}>
-          <p className={styles.eyebrow}>Base to Base Gondola · Olympic Valley ↔ Alpine</p>
-          <h1 className={styles.headline}>
-            <span className={styles.headlineLead}>Right now it&apos;s</span>
-            <span className={`${styles.headlineStatus} ${styles[`kind_${kind}`]}`}>
-              {actualRaw ? HEADLINES[kind] : "Unknown"}
-            </span>
+        <div className={styles.wrap}>
+          <p className={styles.eyebrow}>The Base to Base gondola is</p>
+          <h1 className={`${styles.headline} ${styles[`kind_${kind}`]}`}>
+            {actualRaw ? HEADLINES[kind] : "Unknown"}
           </h1>
-          <p className={`${styles.verdict} ${styles[`tone_${v.tone}`]}`}>
-            <span aria-hidden="true" className={styles.verdictIcon}>
-              {v.tone === "good" ? "✓" : v.tone === "critical" ? "✕" : v.tone === "warning" ? "!" : "•"}
-            </span>
+          <p className={styles.verdict}>
+            <span className={`${styles.verdictDot} ${styles[`tone_${v.tone}`]}`} aria-hidden="true" />
             {v.text}
           </p>
-
-          <div className={styles.compare}>
-            <div className={styles.compareCard}>
-              <h2 className={styles.compareLabel}>Planned</h2>
-              <p className={styles.compareValue}>
-                {planned.closedForSeason ? "Closed for season" : `${planned.open} – ${planned.close}`}
-              </p>
-              <p className={styles.compareNote}>
-                {plannedNow ? "Should be running now" : "Outside today's planned hours"}
-                {!planned.fromFeed && !planned.closedForSeason ? " · typical hours" : ""}
-              </p>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Planned</dt>
+              <dd>{planned.closedForSeason ? "Closed for season" : `${planned.open} – ${planned.close}`}</dd>
             </div>
-            <div className={styles.compareCard}>
-              <h2 className={styles.compareLabel}>Actual</h2>
-              <p className={styles.compareValue}>
-                <span className={`${styles.dot} ${styles[`bg_${kind}`]}`} aria-hidden="true" />
-                {actualLabel}
-              </p>
-              <p className={styles.compareNote}>
+            <div>
+              <dt>Actual</dt>
+              <dd>{actualLabel}</dd>
+            </div>
+            <div>
+              <dt>Updated</dt>
+              <dd>
                 {lift
-                  ? `Live from the lift feed · ${formatTahoe(now, "h:mm a")}`
+                  ? formatTahoe(now, "h:mm a")
                   : actualAsOf
-                    ? `Feed unavailable · last seen ${formatTahoe(actualAsOf, "MMM d, h:mm a")}`
-                    : "Feed unavailable and no history yet"}
-              </p>
+                    ? `${formatTahoe(actualAsOf, "MMM d, h:mm a")} (feed down)`
+                    : "Feed down"}
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
       </section>
 
       <main className={`${styles.wrap} ${styles.main}`}>
         {!historyOk && (
           <p className={styles.banner} role="status">
-            History is temporarily unavailable. Live status above still works.
+            History is temporarily unavailable.
           </p>
         )}
 
-        <StatTiles
-          allTime={percent(stats.openCount, stats.withinHoursCount)}
-          last7={last7Pct}
-          today={todayRow ? percent(todayRow.openCount, todayRow.withinHoursCount) : null}
-          count={stats.count}
-          since={stats.firstStatusDate}
-        />
-
-        <section className={styles.card}>
-          <div className={styles.cardHead}>
-            <h2 className={styles.sectionTitle}>Today: planned vs actual</h2>
-            <p className={styles.sectionNote}>{formatTahoe(now, "EEEE, MMM d")}</p>
-          </div>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Today</h2>
           <TodayTimeline
             polls={today}
             plannedOpen={planned.closedForSeason ? null : planned.open}
@@ -170,10 +146,17 @@ export default async function Home() {
           />
         </section>
 
-        <section className={styles.card}>
-          <div className={styles.cardHead}>
-            <h2 className={styles.sectionTitle}>Last 30 days</h2>
-            <p className={styles.sectionNote}>Share of planned hours the gondola was open</p>
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Uptime</h2>
+            <p className={styles.uptimeNumbers}>
+              <span>
+                <strong>{allTimePct === null ? "—" : `${allTimePct}%`}</strong> all time
+              </span>
+              <span>
+                <strong>{last7Pct === null ? "—" : `${last7Pct}%`}</strong> last 7 days
+              </span>
+            </p>
           </div>
           <DailyHistory days={daily} todayKey={todayKey} />
         </section>
@@ -190,9 +173,8 @@ export default async function Home() {
       <footer className={styles.footer}>
         <div className={styles.wrap}>
           <p>
-            GoneDownLa is an unofficial fan project and isn&apos;t affiliated with or endorsed by Palisades Tahoe.
-            Status comes from the resort&apos;s public lift feed, checked every 5 minutes. &quot;Planned&quot; uses
-            the feed&apos;s posted hours for the day.
+            Unofficial fan project, not affiliated with Palisades Tahoe. Checked every 5 minutes from the
+            resort&apos;s public lift feed.
           </p>
         </div>
       </footer>
