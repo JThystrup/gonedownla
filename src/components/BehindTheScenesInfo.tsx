@@ -1,7 +1,6 @@
-"use client";
-
-import { useState } from "react";
 import type { SelectStatus } from "@/db/schema";
+import { prettyStatus, statusKind } from "@/lib/statusKinds";
+import { formatTahoe } from "@/lib/tahoeTime";
 
 import styles from "../app/page.module.css";
 
@@ -18,37 +17,38 @@ export default function BehindTheScenesInfo({
   openCount: number;
   withinHoursCount: number;
 }) {
-  const [showInfo, setShowInfo] = useState(false);
-
   return (
-    <>
-      {/* TODO: a11y text for button*/}
-      <button className={styles.button} onClick={() => setShowInfo(!showInfo)}>
-        ⓘ
-      </button>
-      {showInfo ? (
+    <details className={`${styles.card} ${styles.behind}`}>
+      <summary>
+        <span className={styles.sectionTitle}>Behind the scenes</span>
+      </summary>
+      {count === 0 ? (
+        <p>No checks recorded yet.</p>
+      ) : (
+        <p>
+          Collected {count.toLocaleString("en-US")} Base to Base statuses, every 5 minutes since{" "}
+          {formatTahoe(firstStatusDate, "MMM d, yyyy h:mm a")}. {withinHoursCount.toLocaleString("en-US")} were
+          during planned operating hours, and the gondola was open for {openCount.toLocaleString("en-US")} of
+          those.
+        </p>
+      )}
+      {statuses.length > 0 && (
         <>
-          <section>
-            <p>
-              collected {count} Base to Base statuses (every 5 minutes since{" "}
-              {new Date(firstStatusDate).toLocaleString()}). {withinHoursCount}{" "}
-              within normal operating hours. the Base to Base has been open for{" "}
-              {openCount} of those
-            </p>
-          </section>
-          <section>
-            <h3>Here are some recent statuses</h3>
-            <ul>
-              {statuses.map(({ id, status, created_at }) => (
-                <li key={id}>
-                  <strong>{status}</strong>
-                  {created_at ? ` ${new Date(created_at).toLocaleString()}` : ""}
-                </li>
-              ))}
-            </ul>
-          </section>
+          <h3 className={styles.subTitle}>Most recent checks</h3>
+          <ul className={styles.pollList}>
+            {statuses.map(({ id, status, created_at, within_hours }) => (
+              <li key={id}>
+                <span className={`${styles.dot} ${styles[`bg_${statusKind(status)}`]}`} aria-hidden="true" />
+                <strong>{prettyStatus(status)}</strong>
+                <span className={styles.pollTime}>
+                  {created_at ? formatTahoe(created_at, "MMM d, h:mm a") : ""}
+                  {within_hours ? "" : " · outside planned hours"}
+                </span>
+              </li>
+            ))}
+          </ul>
         </>
-      ) : null}
-    </>
+      )}
+    </details>
   );
 }
