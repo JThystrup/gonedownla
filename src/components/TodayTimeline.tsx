@@ -5,11 +5,16 @@ import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
 
 const POLL_MINUTES = 5;
 
-const KIND_LABEL: Record<StatusKind, string> = {
+// "off" = not running outside planned hours. Overnight the feed reports things
+// like "anticipated_weather_impact" or "scheduled", which aren't downtime.
+type RunKind = StatusKind | "off";
+
+const KIND_LABEL: Record<RunKind, string> = {
   open: "Open",
   hold: "On hold",
   closed: "Closed",
   scheduled: "Not open yet",
+  off: "Outside planned hours",
 };
 
 function fmt(min: number) {
@@ -26,7 +31,7 @@ function fmtDuration(min: number) {
 }
 
 interface Run {
-  kind: StatusKind;
+  kind: RunKind;
   label: string;
   start: number;
   end: number;
@@ -37,11 +42,14 @@ export default function TodayTimeline({
   plannedOpen,
   plannedClose,
   now,
+  openPolls,
 }: {
   polls: SelectStatus[];
   plannedOpen: string | null;
   plannedClose: string | null;
   now: string;
+  /** Today's open checks during planned hours, the same count the uptime tile uses */
+  openPolls: number;
 }) {
   const open = plannedOpen ? clockToMinutes(plannedOpen) : null;
   const close = plannedClose ? clockToMinutes(plannedClose) : null;
@@ -63,21 +71,21 @@ export default function TodayTimeline({
     const next = polls[i + 1]?.created_at;
     const tEnd = next ? Math.min(tahoeMinutes(next), t + POLL_MINUTES * 3) : Math.min(t + POLL_MINUTES, nowMin);
     if (tEnd <= start || t >= end) return;
-    const kind = statusKind(poll.status);
+    const statusK = statusKind(poll.status);
+    const kind: RunKind = statusK !== "open" && poll.within_hours === false ? "off" : statusK;
     const last = runs[runs.length - 1];
     if (last && last.kind === kind && Math.abs(last.end - t) < 1) last.end = tEnd;
     else runs.push({ kind, label: prettyStatus(poll.status), start: t, end: tEnd });
   });
 
-  // Summary: how much of the planned window so far was actually open
+  // Summary: how much of the planned window so far was actually open. Counted
+  // from checks (5 min each) like the uptime tile, so the two always agree; the
+  // drawn runs start at the first check, which can be a few minutes after opening.
   let plannedSoFar = 0;
   let openInPlanned = 0;
   if (open !== null && close !== null) {
     plannedSoFar = Math.max(0, Math.min(nowMin, close) - open);
-    for (const r of runs) {
-      if (r.kind !== "open") continue;
-      openInPlanned += Math.max(0, Math.min(r.end, close, nowMin) - Math.max(r.start, open));
-    }
+    openInPlanned = Math.min(openPolls * POLL_MINUTES, plannedSoFar);
   }
 
   const ticks: number[] = [];
@@ -156,7 +164,7 @@ export default function TodayTimeline({
 
       {kindsShown.length > 0 && (
         <ul className={styles.legend} aria-label="Legend">
-          {(["open", "hold", "closed", "scheduled"] as StatusKind[])
+          {(["open", "hold", "closed", "scheduled", "off"] as RunKind[])
             .filter((k) => kindsShown.includes(k))
             .map((k) => (
               <li key={k}>

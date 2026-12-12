@@ -254,6 +254,7 @@
 .bg_hold { background: var(--status-hold); }
 .bg_closed { background: var(--status-closed); }
 .bg_scheduled { background: var(--status-scheduled); }
+.bg_off { background: var(--status-scheduled); }
 
 /* ---------- Today timeline ---------- */
 .timelineSummary {
