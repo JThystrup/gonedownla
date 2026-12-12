@@ -75,7 +75,7 @@ export default function TodayTimeline({
     const kind: RunKind = statusK !== "open" && poll.within_hours === false ? "off" : statusK;
     const last = runs[runs.length - 1];
     if (last && last.kind === kind && Math.abs(last.end - t) < 1) last.end = tEnd;
-    else runs.push({ kind, label: prettyStatus(poll.status), start: t, end: tEnd });
+    else runs.push({ kind, label: kind === "off" ? "Not running" : prettyStatus(poll.status), start: t, end: tEnd });
   });
 
   // Summary: how much of the planned window so far was actually open. Counted
