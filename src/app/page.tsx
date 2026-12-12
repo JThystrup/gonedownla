@@ -147,6 +147,7 @@ export default async function Home() {
               plannedOpen={planned.closedForSeason ? null : planned.open}
               plannedClose={planned.closedForSeason ? null : planned.close}
               now={now.toISOString()}
+              openPolls={todayRow?.openCount ?? 0}
             />
           </div>
         </section>
