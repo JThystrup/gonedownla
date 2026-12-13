@@ -84,7 +84,10 @@ export default function TodayTimeline({
   let plannedSoFar = 0;
   let openInPlanned = 0;
   if (open !== null && close !== null) {
-    plannedSoFar = Math.max(0, Math.min(nowMin, close) - open);
+    // Like the tile, skip in-hours checks that still say "scheduled": the feed
+    // usually lags a few minutes behind the opening time.
+    const lagging = polls.filter((p) => p.within_hours && statusKind(p.status) === "scheduled").length;
+    plannedSoFar = Math.max(0, Math.min(nowMin, close) - open - lagging * POLL_MINUTES);
     openInPlanned = Math.min(openPolls * POLL_MINUTES, plannedSoFar);
   }
 
