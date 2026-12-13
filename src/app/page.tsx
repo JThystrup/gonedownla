@@ -5,10 +5,12 @@ import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
 import { formatTahoe, percent, seasonStart } from "@/lib/tahoeTime";
 import {
   getDailyUptime,
+  getSeasonUptime,
   getRecentStatuses,
   getTodayStatuses,
   getUptimeStats,
   type DailyUptime,
+  type SeasonUptime,
   type UptimeStats,
 } from "@/db/query";
 import type { SelectStatus } from "@/db/schema";
@@ -16,6 +18,7 @@ import Logo from "@/components/Logo";
 import StatTiles from "@/components/StatTiles";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
+import SeasonHistory from "@/components/SeasonHistory";
 
 export const dynamic = "force-dynamic";
 
@@ -54,13 +57,14 @@ const HEADLINES: Record<StatusKind, string> = {
 export default async function Home() {
   const now = new Date();
   const season = seasonStart(now);
-  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk]] = await Promise.all([
+  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason]] = await Promise.all([
     getStatusSafe(),
     safe(getUptimeStats(), EMPTY_STATS),
     safe(getUptimeStats(season), EMPTY_STATS),
     safe(getRecentStatuses(), [] as SelectStatus[]),
     safe(getTodayStatuses(), [] as SelectStatus[]),
     safe(getDailyUptime(30), [] as DailyUptime[]),
+    safe(getSeasonUptime(), [] as SeasonUptime[]),
   ]);
 
   const lift = current.ok ? current.lift : null;
@@ -147,6 +151,7 @@ export default async function Home() {
               plannedOpen={planned.closedForSeason ? null : planned.open}
               plannedClose={planned.closedForSeason ? null : planned.close}
               now={now.toISOString()}
+              openPolls={todayRow?.openCount ?? 0}
             />
           </div>
         </section>
@@ -160,6 +165,18 @@ export default async function Home() {
             <DailyHistory days={daily} todayKey={todayKey} />
           </div>
         </section>
+
+        {bySeason.length > 0 && (
+          <section className={styles.section}>
+            <h2 className={styles.bar}>
+              By season
+              <span className={styles.barNote}>Share of planned hours open</span>
+            </h2>
+            <div className={styles.panel}>
+              <SeasonHistory seasons={bySeason} currentSeason={Number(formatTahoe(season, "yyyy"))} />
+            </div>
+          </section>
+        )}
 
       </main>
 

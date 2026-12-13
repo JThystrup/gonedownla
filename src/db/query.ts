@@ -109,3 +109,39 @@ export async function getTodayStatuses(): Promise<SelectStatus[]> {
     )
     .orderBy(statuses.created_at);
 }
+
+
+export interface SeasonUptime {
+  /** Year the season starts in: 2025 = Nov 1 2025 to Oct 31 2026 */
+  season: number;
+  withinHoursCount: number;
+  openCount: number;
+  firstStatusDate: string;
+  lastStatusDate: string;
+}
+
+// Uptime per ski season, newest first. Seasons start Nov 1 Tahoe time, the
+// same boundary as seasonStart() and the Season tile.
+export async function getSeasonUptime(): Promise<SeasonUptime[]> {
+  const season = sql<number>`extract(year from (${statuses.created_at} at time zone ${TAHOE_TZ}) - interval '10 months')::int`;
+
+  const rows = await db
+    .select({
+      season,
+      withinHoursCount: sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
+      openCount: sql<number>`count(*) filter (where ${isOpen})`.mapWith(Number),
+      firstStatusDate: min(statuses.created_at),
+      lastStatusDate: sql<Date>`max(${statuses.created_at})`,
+    })
+    .from(statuses)
+    .groupBy(season)
+    .orderBy(desc(season));
+
+  return rows.map((r) => ({
+    season: Number(r.season),
+    withinHoursCount: r.withinHoursCount,
+    openCount: r.openCount,
+    firstStatusDate: r.firstStatusDate ? new Date(r.firstStatusDate).toISOString() : "",
+    lastStatusDate: r.lastStatusDate ? new Date(r.lastStatusDate).toISOString() : "",
+  }));
+}
