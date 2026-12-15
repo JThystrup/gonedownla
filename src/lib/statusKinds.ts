@@ -1,6 +1,10 @@
 // The feed switched from sentence case to snake_case in Nov 2024
 export const OPEN_STATUSES = ["Open", "No Offload at KT-22", "open", "no_offload_at_kt22"];
 
+// For per-lift opening times. Treeline Cirque often runs to its mid station
+// only, which still counts as the lift opening that day.
+export const RUNNING_STATUSES = [...OPEN_STATUSES, "open_to_mid_station_only"];
+
 export type StatusKind = "open" | "hold" | "closed" | "scheduled";
 
 export function statusKind(status: string | null | undefined): StatusKind {

@@ -1,7 +1,7 @@
 import { count, desc, eq, and, gte, inArray, min, notIlike, sql } from "drizzle-orm";
 import { db } from "./index";
 import { statuses, liftStatuses, type SelectStatus, type InsertLiftStatus } from "./schema";
-import { OPEN_STATUSES } from "@/lib/statusKinds";
+import { OPEN_STATUSES, RUNNING_STATUSES } from "@/lib/statusKinds";
 
 // Inlined (not a bind param) so GROUP BY sees identical expressions
 const TAHOE_TZ = sql.raw(`'America/Los_Angeles'`);
@@ -190,4 +190,55 @@ export async function insertLiftStatuses(rows: InsertLiftStatus[]): Promise<numb
     liftStatusesTableReady = null; // re-check the table on the next poll
     throw error;
   }
+}
+
+export interface LiftDay {
+  liftId: number;
+  liftName: string;
+  areaName: string | null;
+  /** Tahoe calendar date, YYYY-MM-DD */
+  day: string;
+  /** The feed's planned opening that day, e.g. "9:00 AM"; null when the lift has no posted hours */
+  plannedOpen: string | null;
+  /** Status at the first poll of the day, to tell a full morning from one that was already open */
+  firstStatus: string;
+  /** First poll of the day that found the lift open, or null if it never opened */
+  firstOpenAt: string | null;
+}
+
+// One row per lift per Tahoe day: when it was planned to open and when it first did
+export async function getLiftDays(since: Date): Promise<LiftDay[]> {
+  const openList = sql.join(RUNNING_STATUSES.map((s) => sql`${s}`), sql`, `);
+  const rows = await db.execute<{
+    lift_id: number;
+    lift_name: string;
+    area_name: string | null;
+    day: string;
+    planned_open: string | null;
+    first_status: string;
+    first_open_at: Date | string | null;
+  }>(sql`
+    select
+      lift_id,
+      (array_agg(lift_name order by created_at desc))[1] as lift_name,
+      (array_agg(mountain_area_name order by created_at desc))[1] as area_name,
+      to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
+      (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
+      (array_agg(status order by created_at))[1] as first_status,
+      min(created_at) filter (where status in (${openList})) as first_open_at
+    from lift_statuses
+    where created_at >= ${since.toISOString()}
+    group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
+    order by day, lift_id
+  `);
+
+  return rows.map((r) => ({
+    liftId: Number(r.lift_id),
+    liftName: r.lift_name,
+    areaName: r.area_name,
+    day: r.day,
+    plannedOpen: r.planned_open,
+    firstStatus: r.first_status,
+    firstOpenAt: r.first_open_at ? new Date(r.first_open_at).toISOString() : null,
+  }));
 }

@@ -9,7 +9,9 @@ import {
   getRecentStatuses,
   getTodayStatuses,
   getUptimeStats,
+  getLiftDays,
   type DailyUptime,
+  type LiftDay,
   type SeasonUptime,
   type UptimeStats,
 } from "@/db/query";
@@ -19,6 +21,8 @@ import StatTiles from "@/components/StatTiles";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 import SeasonHistory from "@/components/SeasonHistory";
+import LiftStats from "@/components/LiftStats";
+import { computeLiftStats } from "@/lib/liftStats";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +61,7 @@ const HEADLINES: Record<StatusKind, string> = {
 export default async function Home() {
   const now = new Date();
   const season = seasonStart(now);
-  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason]] = await Promise.all([
+  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason], [liftDays]] = await Promise.all([
     getStatusSafe(),
     safe(getUptimeStats(), EMPTY_STATS),
     safe(getUptimeStats(season), EMPTY_STATS),
@@ -65,6 +69,7 @@ export default async function Home() {
     safe(getTodayStatuses(), [] as SelectStatus[]),
     safe(getDailyUptime(30), [] as DailyUptime[]),
     safe(getSeasonUptime(), [] as SeasonUptime[]),
+    safe(getLiftDays(season), [] as LiftDay[]),
   ]);
 
   const lift = current.ok ? current.lift : null;
@@ -85,6 +90,7 @@ export default async function Home() {
   const todayKey = formatTahoe(now, "yyyy-MM-dd");
 
   const todayRow = daily.find((d) => d.day === todayKey);
+  const liftStats = computeLiftStats(liftDays, todayKey);
 
   return (
     <>
@@ -178,6 +184,17 @@ export default async function Home() {
           </section>
         )}
 
+        {liftStats.lifts.length > 0 && (
+          <section className={styles.section}>
+            <h2 className={styles.bar}>
+              Every lift: opening times
+              <span className={styles.barNote}>This season</span>
+            </h2>
+            <div className={styles.panel}>
+              <LiftStats summary={liftStats} />
+            </div>
+          </section>
+        )}
       </main>
 
       <footer className={styles.footer}>
