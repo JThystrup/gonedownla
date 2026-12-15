@@ -1,112 +1,102 @@
+import Link from "next/link";
+
 import styles from "../app/page.module.css";
-import { ON_TIME_MINUTES, type LiftOpeningStats, type LiftStatsSummary } from "@/lib/liftStats";
+import type { LiftPoll, UptimeStats } from "@/db/query";
+import type { LiftStatsSummary } from "@/lib/liftStats";
+import { afterResort, clock, lateness } from "@/lib/liftFormat";
+import { prettyStatus, RUNNING_STATUSES, statusKind } from "@/lib/statusKinds";
+import { percent } from "@/lib/tahoeTime";
 
-// 545 -> "9:05 AM"
-function clock(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+export function liftKind(status: string | null | undefined) {
+  return status && RUNNING_STATUSES.includes(status) ? "open" : statusKind(status);
 }
 
-// 75 -> "1 hr 15 min"
-function duration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m ? `${h} hr ${m} min` : `${h} hr`;
-}
+export default function LiftStats({
+  summary,
+  latest,
+  uptime,
+}: {
+  summary: LiftStatsSummary;
+  latest: LiftPoll[];
+  uptime: Map<number, UptimeStats>;
+}) {
+  const stats = new Map(summary.lifts.map((l) => [l.liftId, l]));
 
-type Tone = "good" | "warning" | "critical" | "neutral";
+  // Lifts in this season's stats order, then any only seen in the latest poll
+  const ids = [
+    ...summary.lifts.map((l) => l.liftId),
+    ...latest.map((p) => p.lift_id).filter((id) => !stats.has(id)),
+  ];
+  const now = new Map(latest.map((p) => [p.lift_id, p]));
 
-function vsPlannedText(lift: LiftOpeningStats): { text: string; note: string; tone: Tone } {
-  if (!lift.hasHours) return { text: "—", note: "No posted hours", tone: "neutral" };
-  if (lift.vsPlanned === null) return { text: "—", note: "Not open yet", tone: "neutral" };
-  const d = lift.vsPlanned;
-  const note = `On time ${lift.onTimeDays} of ${lift.plannedDays} days`;
-  if (d <= ON_TIME_MINUTES) {
-    return { text: d < -ON_TIME_MINUTES ? `${duration(-d)} early` : "On time", note, tone: "good" };
-  }
-  return { text: `${duration(d)} late`, note, tone: d <= 30 ? "warning" : "critical" };
-}
-
-function vsResortText(lift: LiftOpeningStats): { text: string; note: string } {
-  if (lift.vsResort === null || lift.typicalOpen === null) return { text: "—", note: "" };
-  const d = lift.vsResort;
-  const note = `Usually ${clock(lift.typicalOpen)}`;
-  if (Math.abs(d) <= ON_TIME_MINUTES) return { text: "At opening", note };
-  return { text: d > 0 ? `+${duration(d)}` : `${duration(-d)} before`, note };
-}
-
-export default function LiftStats({ summary }: { summary: LiftStatsSummary }) {
-  const opened = summary.lifts.filter((l) => l.daysOpened > 0);
-  const neverOpened = summary.lifts.filter((l) => l.daysOpened === 0);
-
-  if (opened.length === 0) {
-    return <p className={styles.emptyState}>No lift openings recorded yet this season.</p>;
+  if (ids.length === 0) {
+    return <p className={styles.emptyState}>No lift data yet.</p>;
   }
 
   return (
     <>
-      <p className={styles.liftIntro}>
-        Typical day over {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"} the resort ran
-        {summary.usualResortOpen !== null && (
-          <>
-            {" "}
-            · resort opens <strong>{clock(summary.usualResortOpen)}</strong>
-          </>
-        )}
-      </p>
-
       <div className={styles.liftHead} aria-hidden="true">
         <span>Lift</span>
-        <span>Vs its planned opening</span>
-        <span>Vs resort opening</span>
+        <span>Right now</span>
+        <span>Usually opens</span>
+        <span>Season uptime</span>
       </div>
       <ul className={styles.liftList}>
-        {opened.map((lift) => {
-          const planned = vsPlannedText(lift);
-          const resort = vsResortText(lift);
+        {ids.map((id) => {
+          const s = stats.get(id);
+          const poll = now.get(id);
+          const kind = liftKind(poll?.status);
+          const up = uptime.get(id);
+          // Lifts that haven't opened yet this season show no uptime rather than 0%
+          const pct = up && s?.daysOpened ? percent(up.openCount, up.withinHoursCount) : null;
+          const name = s?.name ?? poll?.lift_name ?? String(id);
+          const area = s?.area ?? poll?.mountain_area_name ?? "";
+          const late = s?.vsPlanned != null ? lateness(s.vsPlanned) : null;
           return (
-            <li key={lift.liftId} className={styles.liftRow}>
-              <span className={styles.liftName}>
-                {lift.name}
-                <small>
-                  {lift.area} · open {lift.daysOpened} of {lift.daysTracked} days
-                </small>
-              </span>
-              <span className={styles.liftStat}>
-                <span className={styles.liftLabel} aria-hidden="true">Vs planned</span>
-                <span className={styles.liftValue}>
-                  <span className={`${styles.dot} ${styles[`tone_${planned.tone}`]}`} aria-hidden="true" />
-                  <span className={styles.srOnly}>Vs its planned opening: </span>
-                  {planned.text}
+            <li key={id}>
+              <Link href={`/lifts/${id}`} className={styles.liftRow}>
+                <span className={styles.liftName}>
+                  {name}
+                  <small>{area}</small>
                 </span>
-                <small>{planned.note}</small>
-              </span>
-              <span className={styles.liftStat}>
-                <span className={styles.liftLabel} aria-hidden="true">Vs resort</span>
-                <span className={styles.liftValue}>
-                  <span className={styles.srOnly}>Vs resort opening: </span>
-                  {resort.text}
+                <span className={`${styles.liftStat} ${styles.liftNowCell}`}>
+                  <span className={styles.liftLabel}>Right now</span>
+                  <span className={styles.liftNow}>
+                    <span className={`${styles.dot} ${styles[`bg_${kind}`]}`} aria-hidden="true" />
+                    {poll ? prettyStatus(poll.status) : "Unknown"}
+                  </span>
                 </span>
-                <small>{resort.note}</small>
-              </span>
+                <span className={`${styles.liftStat} ${styles.liftOpensCell}`}>
+                  <span className={styles.liftLabel}>Usually opens</span>
+                  {s?.typicalOpen != null ? (
+                    <>
+                      <span className={styles.liftValue}>{clock(s.typicalOpen)}</span>
+                      <small>
+                        {late && <span className={styles[`text_${late.tone}`]}>{late.text}</span>}
+                        {s.vsResort != null && (
+                          <span className={styles.liftResort}>
+                            {late && " · "}
+                            {afterResort(s.vsResort)}
+                          </span>
+                        )}
+                      </small>
+                    </>
+                  ) : (
+                    <span className={styles.liftMuted}>Not open this season</span>
+                  )}
+                </span>
+                <span className={`${styles.liftStat} ${styles.liftUptimeCell}`}>
+                  <span className={styles.liftLabel}>Season uptime</span>
+                  <span className={styles.liftValue}>{pct === null ? "—" : `${pct}%`}</span>
+                </span>
+                <span className={styles.liftChevron} aria-hidden="true">
+                  &rsaquo;
+                </span>
+              </Link>
             </li>
           );
         })}
       </ul>
-
-      {neverOpened.length > 0 && (
-        <p className={styles.liftNever}>
-          <strong>Not open yet:</strong> {neverOpened.map((l) => l.name).join(", ")}
-        </p>
-      )}
-
-      <p className={styles.liftFootnote}>
-        Medians across days. Lift status is checked every 5 minutes, so opening times are accurate to about 5
-        minutes, and &ldquo;on time&rdquo; means first seen open within {ON_TIME_MINUTES} minutes of the planned time.
-        Resort opening is the planned opening most lifts share that day. Running to mid-station counts as open.
-      </p>
     </>
   );
 }

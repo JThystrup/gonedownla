@@ -6,6 +6,16 @@ import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
 // that opened right on time is first seen open up to ~8 minutes late.
 export const ON_TIME_MINUTES = 10;
 
+export interface LiftOpeningDay {
+  /** Tahoe calendar date, YYYY-MM-DD */
+  day: string;
+  /** Minutes after midnight; null when there were no posted hours */
+  planned: number | null;
+  /** First seen open, minutes after midnight; null if it never opened */
+  opened: number | null;
+  resortOpen: number | null;
+}
+
 export interface LiftOpeningStats {
   liftId: number;
   name: string;
@@ -24,6 +34,8 @@ export interface LiftOpeningStats {
   typicalOpen: number | null;
   /** false when the feed never posted hours for this lift */
   hasHours: boolean;
+  /** Every day that counted, oldest first */
+  days: LiftOpeningDay[];
 }
 
 export interface LiftStatsSummary {
@@ -91,23 +103,25 @@ export function computeLiftStats(rows: LiftDay[], todayKey: string): LiftStatsSu
     let daysTracked = 0;
     let daysOpened = 0;
     let onTimeDays = 0;
+    const tracked: LiftOpeningDay[] = [];
 
     for (const d of days) {
       if (!resortRan.has(d.day)) continue; // resort closed (or a gap in polling)
       if (RUNNING_STATUSES.includes(d.firstStatus)) continue; // already open when tracking began
       if (d.day === todayKey && !d.firstOpenAt) continue;
       daysTracked++;
-      if (!d.firstOpenAt) continue;
+      const planned = d.plannedOpen ? clockToMinutes(d.plannedOpen) : null;
+      const resort = resortOpen.get(d.day);
+      const opened = d.firstOpenAt ? tahoeMinutes(d.firstOpenAt) : null;
+      tracked.push({ day: d.day, planned, opened, resortOpen: resort ?? null });
+      if (opened === null) continue;
       daysOpened++;
 
-      const opened = tahoeMinutes(d.firstOpenAt);
       openTimes.push(opened);
-      const planned = d.plannedOpen ? clockToMinutes(d.plannedOpen) : null;
       if (planned !== null) {
         vsPlanned.push(opened - planned);
         if (opened - planned <= ON_TIME_MINUTES) onTimeDays++;
       }
-      const resort = resortOpen.get(d.day);
       if (resort !== undefined) vsResort.push(opened - resort);
     }
 
@@ -123,6 +137,7 @@ export function computeLiftStats(rows: LiftDay[], todayKey: string): LiftStatsSu
       vsResort: median(vsResort),
       typicalOpen: median(openTimes),
       hasHours: days.some((d) => d.plannedOpen),
+      days: tracked,
     });
   }
 

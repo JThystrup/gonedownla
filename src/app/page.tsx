@@ -9,20 +9,17 @@ import {
   getRecentStatuses,
   getTodayStatuses,
   getUptimeStats,
-  getLiftDays,
   type DailyUptime,
-  type LiftDay,
   type SeasonUptime,
   type UptimeStats,
 } from "@/db/query";
 import type { SelectStatus } from "@/db/schema";
-import Logo from "@/components/Logo";
+import Link from "next/link";
 import StatTiles from "@/components/StatTiles";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 import SeasonHistory from "@/components/SeasonHistory";
-import LiftStats from "@/components/LiftStats";
-import { computeLiftStats } from "@/lib/liftStats";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +58,7 @@ const HEADLINES: Record<StatusKind, string> = {
 export default async function Home() {
   const now = new Date();
   const season = seasonStart(now);
-  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason], [liftDays]] = await Promise.all([
+  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason]] = await Promise.all([
     getStatusSafe(),
     safe(getUptimeStats(), EMPTY_STATS),
     safe(getUptimeStats(season), EMPTY_STATS),
@@ -69,7 +66,6 @@ export default async function Home() {
     safe(getTodayStatuses(), [] as SelectStatus[]),
     safe(getDailyUptime(30), [] as DailyUptime[]),
     safe(getSeasonUptime(), [] as SeasonUptime[]),
-    safe(getLiftDays(season), [] as LiftDay[]),
   ]);
 
   const lift = current.ok ? current.lift : null;
@@ -90,23 +86,10 @@ export default async function Home() {
   const todayKey = formatTahoe(now, "yyyy-MM-dd");
 
   const todayRow = daily.find((d) => d.day === todayKey);
-  const liftStats = computeLiftStats(liftDays, todayKey);
 
   return (
     <>
-      <div className={styles.notice}>
-        Unofficial tracker. Not affiliated with or endorsed by Palisades Tahoe.
-      </div>
-      <header className={styles.topbar}>
-        <div className={styles.wrap}>
-          <span className={styles.brand}>
-            <Logo size={46} />
-            <span className={styles.wordmark}>
-              GoneDown<span>La</span>
-            </span>
-          </span>
-        </div>
-      </header>
+      <SiteHeader active="gondola" />
 
       <main className={`${styles.wrap} ${styles.main}`}>
         <h1 className={styles.pageTitle}>Base to Base Gondola</h1>
@@ -184,27 +167,12 @@ export default async function Home() {
           </section>
         )}
 
-        {liftStats.lifts.length > 0 && (
-          <section className={styles.section}>
-            <h2 className={styles.bar}>
-              Every lift: opening times
-              <span className={styles.barNote}>This season</span>
-            </h2>
-            <div className={styles.panel}>
-              <LiftStats summary={liftStats} />
-            </div>
-          </section>
-        )}
+        <Link href="/lifts" className={styles.moreLink}>
+          Every lift: opening times and uptime &rarr;
+        </Link>
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.wrap}>
-          <p>
-            GoneDownLa is an unofficial fan project, not affiliated with Palisades Tahoe. Status is checked every
-            5 minutes from the resort&apos;s public lift feed.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

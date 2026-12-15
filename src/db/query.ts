@@ -242,3 +242,102 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
     firstOpenAt: r.first_open_at ? new Date(r.first_open_at).toISOString() : null,
   }));
 }
+
+// ---------- Per-lift pages ----------
+
+const running = sql.join(RUNNING_STATUSES.map((s) => sql`${s}`), sql`, `);
+const liftWithinHours = and(
+  eq(liftStatuses.within_hours, true),
+  notIlike(liftStatuses.status, "scheduled")
+);
+const liftIsOpen = sql`(${liftWithinHours}) and ${liftStatuses.status} in (${running})`;
+
+export type LiftPoll = typeof liftStatuses.$inferSelect;
+
+// Every lift as of the most recent poll
+export async function getLatestLiftStatuses(): Promise<LiftPoll[]> {
+  return await db
+    .select()
+    .from(liftStatuses)
+    .where(sql`${liftStatuses.created_at} = (select max(created_at) from lift_statuses)`)
+    .orderBy(liftStatuses.lift_name);
+}
+
+// The lift's most recent poll, or null if we've never seen it
+export async function getLatestLiftStatus(liftId: number): Promise<LiftPoll | null> {
+  const [row] = await db
+    .select()
+    .from(liftStatuses)
+    .where(eq(liftStatuses.lift_id, liftId))
+    .orderBy(desc(liftStatuses.created_at))
+    .limit(1);
+  return row ?? null;
+}
+
+// Every poll of one lift since midnight Tahoe time, oldest first
+export async function getLiftTodayStatuses(liftId: number): Promise<LiftPoll[]> {
+  return await db
+    .select()
+    .from(liftStatuses)
+    .where(
+      and(
+        eq(liftStatuses.lift_id, liftId),
+        gte(
+          liftStatuses.created_at,
+          sql`date_trunc('day', now() at time zone ${TAHOE_TZ}) at time zone ${TAHOE_TZ}`
+        )
+      )
+    )
+    .orderBy(liftStatuses.created_at);
+}
+
+// Same as getUptimeStats, for one lift (or every lift, keyed by lift id)
+export async function getLiftUptime(since: Date): Promise<Map<number, UptimeStats>> {
+  const rows = await db
+    .select({
+      liftId: liftStatuses.lift_id,
+      count: count(),
+      withinHoursCount: sql<number>`count(*) filter (where ${liftWithinHours})`.mapWith(Number),
+      openCount: sql<number>`count(*) filter (where ${liftIsOpen})`.mapWith(Number),
+      firstStatusDate: min(liftStatuses.created_at),
+    })
+    .from(liftStatuses)
+    .where(gte(liftStatuses.created_at, since))
+    .groupBy(liftStatuses.lift_id);
+
+  return new Map(
+    rows.map((r) => [
+      r.liftId,
+      {
+        count: r.count,
+        withinHoursCount: r.withinHoursCount,
+        openCount: r.openCount,
+        firstStatusDate: r.firstStatusDate ? new Date(r.firstStatusDate).toISOString() : "",
+      },
+    ])
+  );
+}
+
+// Same as getDailyUptime, for one lift
+export async function getLiftDailyUptime(liftId: number, days = 30): Promise<DailyUptime[]> {
+  const localDay = sql<string>`to_char(${liftStatuses.created_at} at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')`;
+
+  return await db
+    .select({
+      day: localDay,
+      withinHoursCount: sql<number>`count(*) filter (where ${liftWithinHours})`.mapWith(Number),
+      openCount: sql<number>`count(*) filter (where ${liftIsOpen})`.mapWith(Number),
+    })
+    .from(liftStatuses)
+    .where(
+      and(
+        eq(liftStatuses.lift_id, liftId),
+        gte(
+          liftStatuses.created_at,
+          sql`(date_trunc('day', now() at time zone ${TAHOE_TZ}) - make_interval(days => ${days - 1})) at time zone ${TAHOE_TZ}`
+        )
+      )
+    )
+    .groupBy(localDay)
+    .orderBy(localDay);
+}
