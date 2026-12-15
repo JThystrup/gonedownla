@@ -2,6 +2,13 @@ import styles from "../app/page.module.css";
 import type { SeasonUptime } from "@/db/query";
 import { formatTahoe, percent } from "@/lib/tahoeTime";
 
+// Resort opening day for seasons where it came after November, so tracking
+// that started in December can still cover the whole season. 2025–26 opened
+// late for lack of snow (target Sat Dec 27, 2025).
+const OPENING_DAYS: Record<number, string> = {
+  2025: "2025-12-27",
+};
+
 // "2025–26"
 function seasonName(year: number) {
   return `${year}–${String(year + 1).slice(-2)}`;
@@ -28,7 +35,9 @@ export default function SeasonHistory({
       {rows.map((s) => {
         const current = s.season === currentSeason;
         // Only call out partial coverage when tracking started after the season did
-        const startedLate = s.firstStatusDate && formatTahoe(s.firstStatusDate, "yyyy-MM") > `${s.season}-11`;
+        // (before opening day, or after November when we don't know it)
+        const firstDay = s.firstStatusDate && formatTahoe(s.firstStatusDate, "yyyy-MM-dd");
+        const startedLate = firstDay && firstDay > (OPENING_DAYS[s.season] ?? `${s.season}-11-30`);
         const note = current
           ? "So far"
           : startedLate
