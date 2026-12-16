@@ -39,7 +39,8 @@ export default function LiftStats({
         <span>Lift</span>
         <span>Right now</span>
         <span>Usually opens</span>
-        <span>Season uptime</span>
+        <span>Of season</span>
+        <span>Of planned hours</span>
       </div>
       <ul className={styles.liftList}>
         {ids.map((id) => {
@@ -47,8 +48,8 @@ export default function LiftStats({
           const poll = now.get(id);
           const kind = liftKind(poll?.status);
           const up = uptime.get(id);
-          // Lifts that haven't opened yet this season show no uptime rather than 0%
-          const pct = up && s?.daysOpened ? percent(up.openCount, up.withinHoursCount) : null;
+          const hoursPct = up ? percent(up.openCount, up.withinHoursCount) : null;
+          const daysPct = s ? percent(s.daysOpened, s.daysTracked) : null;
           const name = s?.name ?? poll?.lift_name ?? String(id);
           const area = s?.area ?? poll?.mountain_area_name ?? "";
           const late = s?.vsPlanned != null ? lateness(s.vsPlanned) : null;
@@ -85,9 +86,17 @@ export default function LiftStats({
                     <span className={styles.liftMuted}>Not open this season</span>
                   )}
                 </span>
-                <span className={`${styles.liftStat} ${styles.liftUptimeCell}`}>
-                  <span className={styles.liftLabel}>Season uptime</span>
-                  <span className={styles.liftValue}>{pct === null ? "—" : `${pct}%`}</span>
+                <span className={`${styles.liftStat} ${styles.liftDaysCell}`}>
+                  <span className={styles.liftValue}>
+                    {daysPct === null ? "—" : `${daysPct}%`}
+                    <span className={styles.liftPctLabel}> of season</span>
+                  </span>
+                </span>
+                <span className={`${styles.liftStat} ${styles.liftHoursCell}`}>
+                  <span className={styles.liftValue}>
+                    {hoursPct === null ? "—" : `${hoursPct}%`}
+                    <span className={styles.liftPctLabel}> of planned hours</span>
+                  </span>
                 </span>
                 <span className={styles.liftChevron} aria-hidden="true">
                   &rsaquo;

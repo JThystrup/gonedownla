@@ -123,7 +123,7 @@ export function LiftHighlights({
     {
       label: "Down the most",
       lift: leastUptime,
-      note: `${pctOf(leastUptime)}% uptime this season`,
+      note: `Running ${pctOf(leastUptime)}% of planned hours`,
     },
   ];
 

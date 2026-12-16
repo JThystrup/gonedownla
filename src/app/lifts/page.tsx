@@ -83,7 +83,8 @@ export default async function LiftsPage() {
           <div className={styles.panel}>
             <LiftStats summary={summary} latest={latest} uptime={uptime} />
             <p className={styles.liftFootnote}>
-              &ldquo;Usually opens&rdquo; is the median time each lift was first seen open over{" "}
+              &ldquo;Of season&rdquo; is the share of days the resort ran that the lift opened at all. &ldquo;Of
+              planned hours&rdquo; is the share of its planned hours it was running. &ldquo;Usually opens&rdquo; is the median time each lift was first seen open over{" "}
               {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"} the resort ran, checked every 5
               minutes. On time means within 10 minutes of its planned opening. The resort&apos;s opening is the
               planned time most lifts share that day.

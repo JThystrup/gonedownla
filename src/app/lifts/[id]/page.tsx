@@ -65,7 +65,8 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
   const stats = computeLiftStats(days, todayKey).lifts.find((l) => l.liftId === liftId);
   const kind = liftKind(latest.status);
   const up = uptime.get(liftId);
-  const seasonPct = up && stats?.daysOpened ? percent(up.openCount, up.withinHoursCount) : null;
+  const seasonPct = up ? percent(up.openCount, up.withinHoursCount) : null;
+  const daysPct = stats ? percent(stats.daysOpened, stats.daysTracked) : null;
   const todayRow = daily.find((d) => d.day === todayKey);
   const late = stats?.vsPlanned != null ? lateness(stats.vsPlanned) : null;
   // Timeline treats only the gondola's open statuses as open; mid-station runs count here too
@@ -96,17 +97,32 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           </div>
         </section>
 
-        <section className={`${styles.tiles} ${styles.tiles4}`} aria-label="This season">
+        <section className={`${styles.tiles} ${styles.tiles2}`} aria-label="This season">
           <div className={styles.tile}>
-            <p className={styles.tileLabel}>Usually opens</p>
-            <p className={styles.tileValue}>{stats?.typicalOpen != null ? clock(stats.typicalOpen) : "—"}</p>
+            <p className={styles.tileLabel}>Of the season</p>
+            <p className={styles.tileValue}>{daysPct === null ? "—" : `${daysPct}%`}</p>
             <p className={styles.tileNote}>
-              {stats ? `Open ${stats.daysOpened} of ${stats.daysTracked} days` : "No full days yet"}
+              {stats ? `Open ${stats.daysOpened} of ${stats.daysTracked} days the resort ran` : "No full days yet"}
             </p>
           </div>
           <div className={styles.tile}>
+            <p className={styles.tileLabel}>Of planned hours</p>
+            <p className={styles.tileValue}>{seasonPct === null ? "—" : `${seasonPct}%`}</p>
+            <p className={styles.tileNote}>Running during its planned hours this season</p>
+          </div>
+        </section>
+
+        <section className={styles.tiles} aria-label="Opening times this season">
+          <div className={styles.tile}>
+            <p className={styles.tileLabel}>Usually opens</p>
+            <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
+              {stats?.typicalOpen != null ? clock(stats.typicalOpen) : "—"}
+            </p>
+            <p className={styles.tileNote}>Median first open time</p>
+          </div>
+          <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs planned</p>
-            <p className={`${styles.tileValue} ${late ? styles[`text_${late.tone}`] : ""}`}>
+            <p className={`${styles.tileValue} ${styles.tileValueSm} ${late ? styles[`text_${late.tone}`] : ""}`}>
               {late ? late.text : "—"}
             </p>
             <p className={styles.tileNote}>
@@ -119,17 +135,10 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs resort</p>
-            <p className={styles.tileValue}>
+            <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
               {stats?.vsResort != null ? afterResort(stats.vsResort).replace(" the resort", "") : "—"}
             </p>
-            <p className={styles.tileNote}>
-              {stats?.vsResort != null ? "Compared with the resort opening" : "Typical day"}
-            </p>
-          </div>
-          <div className={styles.tile}>
-            <p className={styles.tileLabel}>Uptime</p>
-            <p className={styles.tileValue}>{seasonPct === null ? "—" : `${seasonPct}%`}</p>
-            <p className={styles.tileNote}>This season, planned hours</p>
+            <p className={styles.tileNote}>Compared with the resort opening</p>
           </div>
         </section>
 
