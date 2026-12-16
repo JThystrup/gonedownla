@@ -1,0 +1,40 @@
+# Hosting gonedownla on Railway
+
+One Railway project with two services:
+
+- **Postgres** (Railway's PostgreSQL template).
+- **gonedownla**: this repo, built from the `Dockerfile` (settings in `railway.json`).
+  The same container also runs `scripts/poller.mjs`, which calls `/api/cron` every
+  5 minutes when `ENABLE_POLLER=1`. No separate cron service is needed.
+
+Expected cost: the Hobby plan, $5/month, which includes $5 of usage; this app should fit in it.
+
+## Variables on the gonedownla service
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `CRON_SECRET` | a long random string (`openssl rand -hex 32`) |
+| `ENABLE_POLLER` | `0` until the old database is copied, then `1` |
+
+## Moving from the old server without losing polls
+
+1. Create the project with only Postgres first, and copy its `DATABASE_PUBLIC_URL`.
+2. On the old server, in `~/gonedownla`:
+   `sh railway-copy.sh copy "<DATABASE_PUBLIC_URL>"` (copies both tables and notes where the copy ends).
+3. Add the gonedownla service from GitHub, set the variables, with `ENABLE_POLLER=1`.
+   Check its `*.up.railway.app` address and the `[poller]` lines in its logs.
+4. Point gonedownla.com at Railway (below).
+5. On the old server: `sh railway-copy.sh sync "<DATABASE_PUBLIC_URL>"`. It copies the polls
+   the old server made after step 2 and before Railway's first poll. Running it twice is safe.
+6. Stop the old stack: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env down`
+   (keeps its database volume, in case).
+
+## Pointing gonedownla.com at Railway (DNS on Cloudflare)
+
+1. gonedownla service → Settings → Networking → Custom Domain → `gonedownla.com` (port 3000 is
+   not needed; Railway sets `PORT`). Railway shows a CNAME target and a TXT record.
+2. In Cloudflare DNS, delete the tunnel's CNAME records for `gonedownla.com` and `www`, then add:
+   CNAME `@` → the Railway target (proxied), the TXT record, and CNAME `www` → `@` (proxied).
+3. Cloudflare SSL/TLS mode must be **Full** (not Full (strict)).
+4. Optional: a Cloudflare redirect rule from `www.gonedownla.com/*` to `https://gonedownla.com/$1`.
