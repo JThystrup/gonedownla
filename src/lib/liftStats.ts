@@ -108,6 +108,8 @@ export function computeLiftStats(rows: LiftDay[], todayKey: string): LiftStatsSu
     for (const d of days) {
       if (!resortRan.has(d.day)) continue; // resort closed (or a gap in polling)
       if (RUNNING_STATUSES.includes(d.firstStatus)) continue; // already open when tracking began
+      // Tracking started after the resort opened (e.g. the first day), so we didn't see the morning
+      if (tahoeMinutes(d.firstPollAt) > (resortOpen.get(d.day) ?? 9 * 60)) continue;
       if (d.day === todayKey && !d.firstOpenAt) continue;
       daysTracked++;
       const planned = d.plannedOpen ? clockToMinutes(d.plannedOpen) : null;

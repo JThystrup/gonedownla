@@ -204,6 +204,8 @@ export interface LiftDay {
   firstStatus: string;
   /** First poll of the day that found the lift open, or null if it never opened */
   firstOpenAt: string | null;
+  /** First poll of the day at all, to spot days where tracking started mid-morning */
+  firstPollAt: string;
 }
 
 // One row per lift per Tahoe day: when it was planned to open and when it first did
@@ -217,6 +219,7 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
     planned_open: string | null;
     first_status: string;
     first_open_at: Date | string | null;
+    first_poll_at: Date | string;
   }>(sql`
     select
       lift_id,
@@ -225,7 +228,8 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
       to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
       (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
       (array_agg(status order by created_at))[1] as first_status,
-      min(created_at) filter (where status in (${openList})) as first_open_at
+      min(created_at) filter (where status in (${openList})) as first_open_at,
+      min(created_at) as first_poll_at
     from lift_statuses
     where created_at >= ${since.toISOString()}
     group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
@@ -240,6 +244,7 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
     plannedOpen: r.planned_open,
     firstStatus: r.first_status,
     firstOpenAt: r.first_open_at ? new Date(r.first_open_at).toISOString() : null,
+    firstPollAt: new Date(r.first_poll_at).toISOString(),
   }));
 }
 
