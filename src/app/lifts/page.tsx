@@ -10,6 +10,7 @@ import {
   type UptimeStats,
 } from "@/db/query";
 import LiftStats, { liftKind } from "@/components/LiftStats";
+import { LiftHighlights } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { computeLiftStats } from "@/lib/liftStats";
 import { clock } from "@/lib/liftFormat";
@@ -71,6 +72,8 @@ export default async function LiftsPage() {
             )}
           </div>
         </section>
+
+        <LiftHighlights lifts={summary.lifts} uptime={uptime} />
 
         <section className={styles.section}>
           <h2 className={styles.bar}>

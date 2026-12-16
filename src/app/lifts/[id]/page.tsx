@@ -14,6 +14,7 @@ import {
   type UptimeStats,
 } from "@/db/query";
 import { liftKind } from "@/components/LiftStats";
+import { OpeningBreakdown } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
@@ -67,7 +68,6 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
   const seasonPct = up && stats?.daysOpened ? percent(up.openCount, up.withinHoursCount) : null;
   const todayRow = daily.find((d) => d.day === todayKey);
   const late = stats?.vsPlanned != null ? lateness(stats.vsPlanned) : null;
-  const opened = (stats?.days ?? []).slice().reverse().slice(0, 30);
   // Timeline treats only the gondola's open statuses as open; mid-station runs count here too
   const timelinePolls = today.map((p) => ({ ...p, status: liftKind(p.status) === "open" ? "open" : p.status }));
 
@@ -149,41 +149,17 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           </div>
         </section>
 
-        <section className={styles.section}>
-          <h2 className={styles.bar}>
-            Opening, day by day
-            <span className={styles.barNote}>First seen open vs planned</span>
-          </h2>
-          <div className={styles.panel}>
-            {opened.length === 0 ? (
-              <p className={styles.emptyState}>No full days tracked yet.</p>
-            ) : (
-              <ul className={styles.openDays}>
-                {opened.map((d) => {
-                  const diff = d.opened !== null && d.planned !== null ? d.opened - d.planned : null;
-                  const t = diff !== null ? lateness(diff) : null;
-                  // Bar: 0 to 2 hours late
-                  const width = diff !== null ? Math.min(100, Math.max(0, (diff / 120) * 100)) : 0;
-                  return (
-                    <li key={d.day} className={styles.openDay}>
-                      <span className={styles.openDayDate}>
-                        {formatTahoe(`${d.day}T12:00:00-08:00`, "EEE, MMM d")}
-                        <small>{d.planned !== null ? `Planned ${clock(d.planned)}` : "No posted hours"}</small>
-                      </span>
-                      <span className={styles.openDayTime}>{d.opened !== null ? clock(d.opened) : "—"}</span>
-                      <span className={styles.seasonTrack} aria-hidden="true">
-                        {t && <span className={`${styles.seasonBar} ${styles[`bg_tone_${t.tone}`]}`} style={{ width: `${Math.max(width, 2)}%` }} />}
-                      </span>
-                      <span className={`${styles.openDayDiff} ${t ? styles[`text_${t.tone}`] : styles.liftMuted}`}>
-                        {t ? t.text : d.opened === null ? "Didn't open" : "—"}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </section>
+        {stats && (
+          <section className={styles.section}>
+            <h2 className={styles.bar}>
+              How it opens
+              <span className={styles.barNote}>This season</span>
+            </h2>
+            <div className={styles.panel}>
+              <OpeningBreakdown lift={stats} />
+            </div>
+          </section>
+        )}
 
         <section className={styles.section}>
           <h2 className={styles.bar}>
