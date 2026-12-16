@@ -9,6 +9,7 @@ import {
   type Tone,
 } from "@/lib/statusKinds";
 import { safe } from "@/lib/safe";
+import { liftPagesEnabled } from "@/lib/features";
 import {
   formatTahoeClock,
   formatTahoeDateTime,
@@ -225,9 +226,11 @@ export default async function Home() {
           </section>
         )}
 
-        <Link href="/lifts" className={styles.moreLink}>
-          Every lift: opening times and uptime &rarr;
-        </Link>
+        {liftPagesEnabled() && (
+          <Link href="/lifts" className={styles.moreLink}>
+            Every lift: opening times and uptime &rarr;
+          </Link>
+        )}
       </main>
 
       <SiteFooter />

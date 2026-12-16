@@ -23,6 +23,12 @@ function liftDay(
     firstStatus: "scheduled",
     firstOpenAt: firstOpen ? at(day, firstOpen) : null,
     firstPollAt: at(day, "00:03"),
+    // Polled every 5 minutes, so the last check before opening was 5 minutes earlier
+    pollBeforeOpenAt: firstOpen
+      ? new Date(
+          new Date(at(day, firstOpen)).getTime() - 5 * 60_000,
+        ).toISOString()
+      : null,
   };
 }
 
@@ -42,6 +48,12 @@ describe("computeLiftStats", () => {
     liftDay(2, "2026-12-10", "09:00"),
     liftDay(2, "2026-12-11", "09:00"),
     liftDay(2, "2026-12-12", "09:00"),
+    liftDay(3, "2026-12-10", "09:00"),
+    liftDay(3, "2026-12-11", "09:00"),
+    liftDay(3, "2026-12-12", "09:00"),
+    liftDay(4, "2026-12-10", "09:00"),
+    liftDay(4, "2026-12-11", "09:00"),
+    liftDay(4, "2026-12-12", "09:00"),
   ];
   const summary = computeLiftStats(rows, "2026-12-20");
   const lift1 = summary.lifts.find((l) => l.liftId === 1)!;
@@ -68,6 +80,8 @@ describe("computeLiftStats", () => {
         ...rows,
         liftDay(1, "2026-12-20", null),
         liftDay(2, "2026-12-20", "09:00"),
+        liftDay(3, "2026-12-20", "09:00"),
+        liftDay(4, "2026-12-20", "09:00"),
       ],
       "2026-12-20",
     );
@@ -100,6 +114,10 @@ describe("days where tracking started mid-day", () => {
       liftDay(2, "2026-12-13", "09:00"),
       liftDay(1, "2026-12-14", null),
       liftDay(2, "2026-12-14", "09:00"),
+      liftDay(3, "2026-12-13", "09:00"),
+      liftDay(3, "2026-12-14", "09:00"),
+      liftDay(4, "2026-12-13", "09:00"),
+      liftDay(4, "2026-12-14", "09:00"),
     ].map((r) =>
       r.day === "2026-12-13" ? { ...r, firstPollAt: at(r.day, "13:47") } : r,
     );
@@ -107,5 +125,55 @@ describe("days where tracking started mid-day", () => {
       (l) => l.liftId === 1,
     )!;
     expect(lift1.daysTracked).toBe(1);
+  });
+});
+
+describe("resort days and polling gaps", () => {
+  const openDay = (day: string) => [
+    liftDay(1, day, "09:05"),
+    liftDay(2, day, "09:00"),
+    liftDay(3, day, "09:00"),
+  ];
+
+  it("don't count a day only one or two lifts ran (like a summer Tram day)", () => {
+    const summary = computeLiftStats(
+      [
+        ...openDay("2026-12-10"),
+        liftDay(1, "2027-07-04", null),
+        liftDay(2, "2027-07-04", "10:00"),
+        liftDay(3, "2027-07-04", null),
+      ],
+      "2027-07-10",
+    );
+    expect(summary.resortDays).toBe(1);
+    expect(summary.lifts.find((l) => l.liftId === 1)!.daysTracked).toBe(1);
+  });
+
+  it("skip a lift's day when polling was down right before it opened", () => {
+    const gap = {
+      ...liftDay(1, "2026-12-11", "11:00"),
+      pollBeforeOpenAt: at("2026-12-11", "08:30"),
+    };
+    const summary = computeLiftStats(
+      [...openDay("2026-12-10"), gap, ...openDay("2026-12-11").slice(1)],
+      "2026-12-20",
+    );
+    const lift1 = summary.lifts.find((l) => l.liftId === 1)!;
+    expect(lift1.daysTracked).toBe(1);
+    expect(lift1.onTimeDays).toBe(1);
+  });
+
+  it("don't count the footnote's days where tracking started mid-day", () => {
+    const summary = computeLiftStats(
+      [
+        ...openDay("2026-12-13").map((r) => ({
+          ...r,
+          firstPollAt: at(r.day, "13:47"),
+        })),
+        ...openDay("2026-12-14"),
+      ],
+      "2026-12-20",
+    );
+    expect(summary.resortDays).toBe(1);
   });
 });

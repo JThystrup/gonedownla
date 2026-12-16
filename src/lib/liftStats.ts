@@ -1,10 +1,23 @@
 import type { LiftDay } from "@/db/query";
 import { RUNNING_STATUSES } from "@/lib/statusKinds";
+import { POLL_MINUTES } from "@/lib/polling";
 import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
 
-// Polls are POLL_MINUTES (5) apart and land a few minutes after the hour, so a lift
-// that opened right on time is first seen open up to ~8 minutes late.
+// Polls are POLL_MINUTES (5) apart, so a lift that opened right on time is
+// first seen open up to 5 minutes late, plus however long the feed lags.
 export const ON_TIME_MINUTES = 10;
+
+// A day only counts as one the resort ran when at least this many lifts
+// opened, so a summer day with just the Tram running doesn't count against
+// every ski lift
+export const MIN_LIFTS_FOR_RESORT_DAY = 3;
+
+// A lift's opening time is only trusted when we had a poll this soon before
+// it. A longer gap (the poller was down) would make it look late.
+export const MAX_POLL_GAP_MINUTES = 3 * POLL_MINUTES;
+
+// The resort's usual opening, for days the feed posted no hours at all
+const DEFAULT_RESORT_OPEN = 9 * 60;
 
 // Later than this is "very late" (red), and later than an hour stands apart
 export const LATE_MINUTES = 30;
@@ -44,11 +57,27 @@ export interface LiftOpeningStats {
 
 export interface LiftStatsSummary {
   lifts: LiftOpeningStats[];
-  /** Days the resort ran (some lift opened), not counting today */
+  /** Days the resort ran and we tracked its morning, not counting today */
   resortDays: number;
   /** Most common resort opening time, minutes after midnight */
   usualResortOpen: number | null;
   firstDay: string | null;
+}
+
+const MS_PER_MINUTE = 60_000;
+
+function minutesBetween(from: string, to: string) {
+  return (new Date(to).getTime() - new Date(from).getTime()) / MS_PER_MINUTE;
+}
+
+// The poller was down right before the lift was first seen open, so we don't
+// know when it really opened
+function openingUnknown(d: LiftDay) {
+  return (
+    d.firstOpenAt !== null &&
+    d.pollBeforeOpenAt !== null &&
+    minutesBetween(d.pollBeforeOpenAt, d.firstOpenAt) > MAX_POLL_GAP_MINUTES
+  );
 }
 
 export function median(values: number[]): number | null {
@@ -83,9 +112,16 @@ export function computeLiftStats(
   // Resort opening each day = the planned opening most lifts share that day
   // (9:00 AM; the gondola's earlier 8:45 start doesn't count as the resort's)
   const plannedByDay = new Map<string, number[]>();
-  const resortRan = new Set<string>();
+  const liftsOpened = new Map<string, number>();
+  const firstPollByDay = new Map<string, number>();
   for (const r of rows) {
-    if (r.firstOpenAt) resortRan.add(r.day);
+    if (r.firstOpenAt)
+      liftsOpened.set(r.day, (liftsOpened.get(r.day) ?? 0) + 1);
+    const firstPoll = tahoeMinutes(r.firstPollAt);
+    firstPollByDay.set(
+      r.day,
+      Math.min(firstPollByDay.get(r.day) ?? Infinity, firstPoll),
+    );
     const planned = r.plannedOpen ? clockToMinutes(r.plannedOpen) : null;
     if (planned === null) continue;
     plannedByDay.set(r.day, [...(plannedByDay.get(r.day) ?? []), planned]);
@@ -95,6 +131,16 @@ export function computeLiftStats(
     const usual = mode(times);
     if (usual !== null) resortOpen.set(day, usual);
   }
+  const resortRan = new Set(
+    Array.from(liftsOpened)
+      .filter(([, n]) => n >= MIN_LIFTS_FOR_RESORT_DAY)
+      .map(([day]) => day),
+  );
+  const resortOpenOn = (day: string) =>
+    resortOpen.get(day) ?? DEFAULT_RESORT_OPEN;
+  // Tracking started after the resort opened (e.g. the first day), so we didn't see the morning
+  const morningMissed = (day: string, firstPollAt: string) =>
+    tahoeMinutes(firstPollAt) > resortOpenOn(day);
 
   const byLift = new Map<number, LiftDay[]>();
   for (const r of rows) {
@@ -117,9 +163,8 @@ export function computeLiftStats(
     for (const d of days) {
       if (!resortRan.has(d.day)) continue; // resort closed (or a gap in polling)
       if (RUNNING_STATUSES.includes(d.firstStatus)) continue; // already open when tracking began
-      // Tracking started after the resort opened (e.g. the first day), so we didn't see the morning
-      if (tahoeMinutes(d.firstPollAt) > (resortOpen.get(d.day) ?? 9 * 60))
-        continue;
+      if (morningMissed(d.day, d.firstPollAt)) continue;
+      if (openingUnknown(d)) continue;
       if (d.day === todayKey && !d.firstOpenAt) continue;
       daysTracked++;
       const planned = d.plannedOpen ? clockToMinutes(d.plannedOpen) : null;
@@ -163,7 +208,11 @@ export function computeLiftStats(
   const allDays = Array.from(new Set(rows.map((r) => r.day))).sort();
   return {
     lifts,
-    resortDays: Array.from(resortRan).filter((d) => d !== todayKey).length,
+    resortDays: Array.from(resortRan).filter(
+      (day) =>
+        day !== todayKey &&
+        (firstPollByDay.get(day) ?? Infinity) <= resortOpenOn(day),
+    ).length,
     usualResortOpen: mode(Array.from(resortOpen.values())),
     firstDay: allDays[0] ?? null,
   };

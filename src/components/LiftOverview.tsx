@@ -11,6 +11,7 @@ import {
   type LiftOpeningStats,
 } from "@/lib/liftStats";
 import { duration } from "@/lib/liftFormat";
+import { countsInResortTotals } from "@/lib/liftSides";
 import type { Tone } from "@/lib/statusKinds";
 import { minutesToClock, percent } from "@/lib/tahoeTime";
 
@@ -167,8 +168,11 @@ export function LiftHighlights({
   lifts: LiftOpeningStats[];
   uptime: Map<number, UptimeStats>;
 }) {
-  // Only lifts that have opened this season, so lifts still waiting on snow don't drag it down
-  const opened = lifts.filter((l) => l.daysOpened > 0);
+  // Only lifts that have opened this season, so lifts still waiting on snow
+  // don't drag it down, and the gondola once rather than once per side
+  const opened = lifts.filter(
+    (l) => l.daysOpened > 0 && countsInResortTotals(l.liftId),
+  );
   if (opened.length === 0) return null;
 
   const hoursPct = (l: LiftOpeningStats) => {
@@ -178,17 +182,16 @@ export function LiftHighlights({
   const daysPct = (l: LiftOpeningStats) =>
     percent(l.daysOpened, l.daysTracked) ?? 0;
 
-  const avgDays = Math.round(
-    opened.reduce((sum, l) => sum + daysPct(l), 0) / opened.length,
+  // Both tiles pool every lift's days or checks, so they're the same kind of average
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const allDays = percent(
+    sum(opened.map((l) => l.daysOpened)),
+    sum(opened.map((l) => l.daysTracked)),
   );
-  let open = 0;
-  let planned = 0;
-  for (const l of opened) {
-    const u = uptime.get(l.liftId);
-    open += u?.openCount ?? 0;
-    planned += u?.withinHoursCount ?? 0;
-  }
-  const allHours = percent(open, planned);
+  const allHours = percent(
+    sum(opened.map((l) => uptime.get(l.liftId)?.openCount ?? 0)),
+    sum(opened.map((l) => uptime.get(l.liftId)?.withinHoursCount ?? 0)),
+  );
 
   const byHours = [...opened].sort(
     (a, b) => hoursPct(b) - hoursPct(a) || daysPct(b) - daysPct(a),
@@ -229,9 +232,11 @@ export function LiftHighlights({
       >
         <div className={styles.tile}>
           <p className={styles.tileLabel}>Of the season</p>
-          <p className={styles.tileValue}>{avgDays}%</p>
+          <p className={styles.tileValue}>
+            {allDays === null ? "—" : `${allDays}%`}
+          </p>
           <p className={styles.tileNote}>
-            Average lift opened on this share of days the resort ran
+            Days lifts opened, out of the days the resort ran
           </p>
         </div>
         <div className={styles.tile}>

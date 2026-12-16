@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import styles from "../page.module.css";
 import {
@@ -12,6 +13,7 @@ import {
 import LiftStats from "@/components/LiftStats";
 import { LiftHighlights } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
+import { liftPagesEnabled } from "@/lib/features";
 import { computeLiftStats, ON_TIME_MINUTES } from "@/lib/liftStats";
 import { POLL_MINUTES } from "@/lib/polling";
 import { safe } from "@/lib/safe";
@@ -25,13 +27,18 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "All lifts · GoneDownLa",
-  description:
-    "When every Palisades Tahoe lift actually opens, compared with its planned opening and the resort's.",
-};
+export function generateMetadata(): Metadata {
+  if (!liftPagesEnabled()) return {};
+  return {
+    title: "All lifts · GoneDownLa",
+    description:
+      "When every Palisades Tahoe lift actually opens, compared with its planned opening and the resort's.",
+  };
+}
 
 export default async function LiftsPage() {
+  if (!liftPagesEnabled()) notFound();
+
   const now = new Date();
   const season = seasonStart(now);
   const [[latest], [days], [uptime]] = await Promise.all([

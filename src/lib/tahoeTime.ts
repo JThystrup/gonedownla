@@ -77,9 +77,14 @@ export function clockToMinutes(value: string) {
   return h * 60 + Number(match[2]);
 }
 
+// Whole-number percentage. Only a perfect record shows 100% and only none at
+// all shows 0%, so 199 of 200 reads 99%, not a rounded-up 100%.
 export function percent(numerator: number, denominator: number): number | null {
   if (!denominator) return null;
-  return Math.round((numerator / denominator) * 100);
+  const rounded = Math.round((numerator / denominator) * 100);
+  if (rounded === 100 && numerator < denominator) return 99;
+  if (rounded === 0 && numerator > 0) return 1;
+  return rounded;
 }
 
 // The year the current season started in: 2025 for the 2025–26 season

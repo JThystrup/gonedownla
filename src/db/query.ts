@@ -228,6 +228,8 @@ export interface LiftDay {
   firstOpenAt: string | null;
   /** First poll of the day at all, to spot days where tracking started mid-morning */
   firstPollAt: string;
+  /** The last poll before firstOpenAt, to spot a gap in polling right before the opening */
+  pollBeforeOpenAt: string | null;
 }
 
 // RUNNING_STATUSES as a SQL list, for raw queries
@@ -247,19 +249,32 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
     first_status: string;
     first_open_at: Date | string | null;
     first_poll_at: Date | string;
+    poll_before_open_at: Date | string | null;
   }>(sql`
+    with days as (
+      select
+        lift_id,
+        (array_agg(lift_name order by created_at desc))[1] as lift_name,
+        (array_agg(mountain_area_name order by created_at desc))[1] as area_name,
+        to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
+        (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
+        (array_agg(status order by created_at))[1] as first_status,
+        min(created_at) filter (where status in (${runningList})) as first_open_at,
+        min(created_at) as first_poll_at
+      from lift_statuses
+      where created_at >= ${since.toISOString()}
+      group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
+    )
     select
-      lift_id,
-      (array_agg(lift_name order by created_at desc))[1] as lift_name,
-      (array_agg(mountain_area_name order by created_at desc))[1] as area_name,
-      to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
-      (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
-      (array_agg(status order by created_at))[1] as first_status,
-      min(created_at) filter (where status in (${runningList})) as first_open_at,
-      min(created_at) as first_poll_at
-    from lift_statuses
-    where created_at >= ${since.toISOString()}
-    group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
+      days.*,
+      (
+        select max(s.created_at)
+        from lift_statuses s
+        where s.lift_id = days.lift_id
+          and s.created_at >= days.first_poll_at
+          and s.created_at < days.first_open_at
+      ) as poll_before_open_at
+    from days
     order by day, lift_id
   `);
 
@@ -274,6 +289,9 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
       ? new Date(r.first_open_at).toISOString()
       : null,
     firstPollAt: new Date(r.first_poll_at).toISOString(),
+    pollBeforeOpenAt: r.poll_before_open_at
+      ? new Date(r.poll_before_open_at).toISOString()
+      : null,
   }));
 }
 

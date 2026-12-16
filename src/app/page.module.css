@@ -29,9 +29,8 @@
   height: 76px;
 }
 
-.brand {
-  color: inherit;
-  text-decoration: none;
+.topbarSolo .wrap {
+  justify-content: center;
 }
 
 .nav {
@@ -72,6 +71,8 @@
 }
 
 .brand {
+  color: inherit;
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -868,6 +869,9 @@
 @media (max-width: 640px) {
   .wordmark {
     font-size: 1.2rem;
+  }
+  .topbarSolo .wordmark {
+    font-size: 1.5rem;
   }
   .nav {
     gap: 0.9rem;

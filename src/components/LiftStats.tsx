@@ -38,6 +38,7 @@ export default function LiftStats({
       daysPct: s ? percent(s.daysOpened, s.daysTracked) : null,
       hoursPct: up ? percent(up.openCount, up.withinHoursCount) : null,
       up,
+      s,
     };
   });
   // Most reliable first
@@ -70,12 +71,10 @@ export default function LiftStats({
         if (sideRows.length === 0) return null;
         // Same rule as the tiles above: only lifts that have opened this season
         const opened = sideRows.filter((r) => r.opened);
-        const daysAvg = opened.length
-          ? Math.round(
-              opened.reduce((sum, r) => sum + (r.daysPct ?? 0), 0) /
-                opened.length,
-            )
-          : null;
+        const daysAll = percent(
+          opened.reduce((sum, r) => sum + (r.s?.daysOpened ?? 0), 0),
+          opened.reduce((sum, r) => sum + (r.s?.daysTracked ?? 0), 0),
+        );
         const hoursAll = percent(
           opened.reduce((sum, r) => sum + (r.up?.openCount ?? 0), 0),
           opened.reduce((sum, r) => sum + (r.up?.withinHoursCount ?? 0), 0),
@@ -89,7 +88,7 @@ export default function LiftStats({
               {side}
               <small>
                 {openNow} of {sideRows.length} running now
-                {daysAvg !== null && ` · ${daysAvg}% of season`}
+                {daysAll !== null && ` · ${daysAll}% of season`}
                 {hoursAll !== null && ` · ${hoursAll}% of planned hours`}
               </small>
             </h3>

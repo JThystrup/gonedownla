@@ -18,6 +18,7 @@ import { OpeningBreakdown } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
+import { liftPagesEnabled } from "@/lib/features";
 import { computeLiftStats, type LiftOpeningStats } from "@/lib/liftStats";
 import { afterResort, lateness } from "@/lib/liftFormat";
 import { safe } from "@/lib/safe";
@@ -53,6 +54,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!liftPagesEnabled()) return {};
   const lift = await latestLiftStatus(Number((await params).id));
   return {
     title: lift ? `${lift.lift_name} · GoneDownLa` : "Lift · GoneDownLa",
@@ -64,6 +66,7 @@ export default async function LiftPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!liftPagesEnabled()) notFound();
   const liftId = Number((await params).id);
   if (!Number.isInteger(liftId)) notFound();
 
