@@ -3,16 +3,19 @@ import { getStatusSafe } from "@/lib/getStatus";
 import { getPlannedHours, isWithinOperatingHours } from "@/lib/operatingHours";
 import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
 import {
-  formatTahoe,
+  formatTahoeClock,
+  formatTahoeDateTime,
   formatTahoeFullDate,
+  formatTahoeLongDay,
   percent,
   seasonStart,
+  seasonStartYear,
   tahoeDayKey,
 } from "@/lib/tahoeTime";
 import {
   getDailyUptime,
   getSeasonUptime,
-  getRecentStatuses,
+  getLatestStatus,
   getTodayStatuses,
   getUptimeStats,
   type DailyUptime,
@@ -67,6 +70,34 @@ function verdict(
   return { text: "Outside planned hours", tone: "neutral" };
 }
 
+// The feed's own wording when it's live, else our version of the last poll's
+function statusLabel(liveStatus: string | null, raw: string | null) {
+  if (liveStatus) return liveStatus;
+  if (raw) return prettyStatus(raw);
+  return "Unknown";
+}
+
+// Where the "Right now" status came from, and when
+function updatedText({
+  live,
+  actualLabel,
+  actualAsOf,
+  now,
+}: {
+  live: boolean;
+  actualLabel: string;
+  actualAsOf: Date | null;
+  now: Date;
+}) {
+  if (live) {
+    return `${actualLabel} · live from the lift feed at ${formatTahoeClock(now)}`;
+  }
+  if (actualAsOf) {
+    return `Feed unavailable · last seen ${actualLabel.toLowerCase()} at ${formatTahoeDateTime(actualAsOf)}`;
+  }
+  return "Feed unavailable and no history yet";
+}
+
 const HEADLINES: Record<StatusKind, string> = {
   open: "Open",
   hold: "On hold",
@@ -81,7 +112,7 @@ export default async function Home() {
     current,
     [stats],
     [seasonStats],
-    [recent],
+    [lastPoll],
     [today],
     [daily, historyOk],
     [bySeason],
@@ -89,7 +120,7 @@ export default async function Home() {
     getStatusSafe(),
     safe(getUptimeStats(), EMPTY_STATS),
     safe(getUptimeStats(season), EMPTY_STATS),
-    safe(getRecentStatuses(), [] as SelectStatus[]),
+    safe(getLatestStatus(), null),
     safe(getTodayStatuses(), [] as SelectStatus[]),
     safe(getDailyUptime(30), [] as DailyUptime[]),
     safe(getSeasonUptime(), [] as SeasonUptime[]),
@@ -100,19 +131,14 @@ export default async function Home() {
   const plannedNow = lift
     ? isWithinOperatingHours(now, lift)
     : // Feed down: fall back to the most recent poll's view of the hours
-      Boolean(recent[0]?.within_hours);
+      Boolean(lastPoll?.within_hours);
 
   // When the feed is down, show the most recent recorded poll instead
-  const lastPoll = recent[0];
   const actualRaw = lift?.StatusEnglish ?? lastPoll?.status ?? null;
   const kind: StatusKind = actualRaw ? statusKind(actualRaw) : "scheduled"; // neutral styling when unknown
-  const actualLabel = lift
-    ? String(lift.Status)
-    : actualRaw
-      ? prettyStatus(actualRaw)
-      : "Unknown";
+  const actualLabel = statusLabel(lift?.Status ?? null, actualRaw);
   const actualAsOf = lift ? now : (lastPoll?.created_at ?? null);
-  const v = actualRaw
+  const statusVerdict = actualRaw
     ? verdict(plannedNow, kind)
     : { text: "Live status unavailable", tone: "neutral" as Tone };
 
@@ -153,17 +179,18 @@ export default async function Home() {
             </p>
             <p className={styles.verdict}>
               <span
-                className={`${styles.dot} ${styles[`tone_${v.tone}`]}`}
+                className={`${styles.dot} ${styles[`tone_${statusVerdict.tone}`]}`}
                 aria-hidden="true"
               />
-              {v.text}
+              {statusVerdict.text}
             </p>
             <p className={styles.updated}>
-              {lift
-                ? `${actualLabel} · live from the lift feed at ${formatTahoe(now, "h:mm a")}`
-                : actualAsOf
-                  ? `Feed unavailable · last seen ${actualLabel.toLowerCase()} at ${formatTahoe(actualAsOf, "MMM d, h:mm a")}`
-                  : "Feed unavailable and no history yet"}
+              {updatedText({
+                live: Boolean(lift),
+                actualLabel,
+                actualAsOf,
+                now,
+              })}
             </p>
           </div>
         </section>
@@ -184,9 +211,7 @@ export default async function Home() {
         <section className={styles.section}>
           <h2 className={styles.bar}>
             Today: planned vs actual
-            <span className={styles.barNote}>
-              {formatTahoe(now, "EEEE, MMM d")}
-            </span>
+            <span className={styles.barNote}>{formatTahoeLongDay(now)}</span>
           </h2>
           <div className={styles.panel}>
             <TodayTimeline
@@ -220,7 +245,7 @@ export default async function Home() {
             <div className={styles.panel}>
               <SeasonHistory
                 seasons={bySeason}
-                currentSeason={Number(formatTahoe(season, "yyyy"))}
+                currentSeason={seasonStartYear(now)}
               />
             </div>
           </section>

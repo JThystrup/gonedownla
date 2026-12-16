@@ -7,6 +7,9 @@ const DAY_KEY = "yyyy-MM-dd"; // 2026-12-07
 const SHORT_DAY = "EEE, MMM d"; // Mon, Dec 7
 const MONTH_DAY = "MMM d"; // Dec 7
 const FULL_DATE = "MMM d, yyyy"; // Dec 7, 2026
+const LONG_DAY = "EEEE, MMM d"; // Monday, Dec 7
+const CLOCK = "h:mm a"; // 9:05 AM
+const DATE_TIME = "MMM d, h:mm a"; // Dec 7, 9:05 AM
 
 export function formatTahoe(date: Date | string, fmt: string) {
   return formatInTimeZone(new Date(date), TAHOE_TZ, fmt);
@@ -35,6 +38,22 @@ export function formatTahoeFullDate(date: Date | string) {
   return formatTahoe(date, FULL_DATE);
 }
 
+export function formatTahoeMonthDay(date: Date | string) {
+  return formatTahoe(date, MONTH_DAY);
+}
+
+export function formatTahoeLongDay(date: Date | string) {
+  return formatTahoe(date, LONG_DAY);
+}
+
+export function formatTahoeClock(date: Date | string) {
+  return formatTahoe(date, CLOCK);
+}
+
+export function formatTahoeDateTime(date: Date | string) {
+  return formatTahoe(date, DATE_TIME);
+}
+
 // Minutes since local midnight in Tahoe
 export function tahoeMinutes(date: Date | string) {
   const [h, m] = formatTahoe(date, "H:m").split(":").map(Number);
@@ -55,12 +74,17 @@ export function percent(numerator: number, denominator: number): number | null {
   return Math.round((numerator / denominator) * 100);
 }
 
+// The year the current season started in: 2025 for the 2025–26 season
+export function seasonStartYear(now: Date): number {
+  const year = Number(formatTahoe(now, "yyyy"));
+  const month = Number(formatTahoe(now, "M"));
+  return month >= 11 ? year : year - 1;
+}
+
 // Season = Nov 1 onward (a rough stand-in for opening day). Outside Nov–Jun
 // this returns the start of the season that just ended.
 export function seasonStart(now: Date): Date {
-  const year = Number(formatTahoe(now, "yyyy"));
-  const month = Number(formatTahoe(now, "M"));
-  const startYear = month >= 11 ? year : year - 1;
+  const startYear = seasonStartYear(now);
   // Midnight Nov 1 is always still daylight time (UTC-7) in Tahoe
   return new Date(`${startYear}-11-01T00:00:00-07:00`);
 }
