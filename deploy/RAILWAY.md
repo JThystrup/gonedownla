@@ -11,10 +11,10 @@ Expected cost: the Hobby plan, $5/month, which includes $5 of usage; this app sh
 
 ## Variables on the gonedownla service
 
-| Variable | Value |
-| --- | --- |
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
-| `CRON_SECRET` | a long random string (`openssl rand -hex 32`) |
+| Variable        | Value                                          |
+| --------------- | ---------------------------------------------- |
+| `DATABASE_URL`  | `${{Postgres.DATABASE_URL}}`                   |
+| `CRON_SECRET`   | a long random string (`openssl rand -hex 32`)  |
 | `ENABLE_POLLER` | `0` until the old database is copied, then `1` |
 
 ## Moving from the old server without losing polls

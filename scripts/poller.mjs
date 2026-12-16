@@ -23,9 +23,14 @@ async function poll() {
       signal: AbortSignal.timeout(60_000),
     });
     const body = await res.text();
-    console.log(`[poller] ${new Date().toISOString()} ${res.status} ${body.slice(0, 200)}`);
+    console.log(
+      `[poller] ${new Date().toISOString()} ${res.status} ${body.slice(0, 200)}`,
+    );
   } catch (error) {
-    console.error(`[poller] ${new Date().toISOString()} failed:`, error.message);
+    console.error(
+      `[poller] ${new Date().toISOString()} failed:`,
+      error.message,
+    );
   }
 }
 
