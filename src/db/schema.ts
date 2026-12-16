@@ -1,4 +1,12 @@
-import { pgTable, serial, varchar, boolean, timestamp, integer, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  serial,
+  varchar,
+  boolean,
+  timestamp,
+  integer,
+  index,
+} from "drizzle-orm/pg-core";
 
 export const statuses = pgTable("statuses", {
   id: serial("id").primaryKey(),
@@ -28,7 +36,9 @@ export const liftStatuses = pgTable(
     wait_time: varchar("wait_time", { length: 64 }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow(),
   },
-  (t) => [index("lift_statuses_lift_id_created_at_idx").on(t.lift_id, t.created_at)]
+  (t) => [
+    index("lift_statuses_lift_id_created_at_idx").on(t.lift_id, t.created_at),
+  ],
 );
 
 export type SelectLiftStatus = typeof liftStatuses.$inferSelect;

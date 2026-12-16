@@ -2,7 +2,11 @@ import Link from "next/link";
 
 import styles from "../app/page.module.css";
 import type { UptimeStats } from "@/db/query";
-import { ON_TIME_MINUTES, type LiftOpeningDay, type LiftOpeningStats } from "@/lib/liftStats";
+import {
+  ON_TIME_MINUTES,
+  type LiftOpeningDay,
+  type LiftOpeningStats,
+} from "@/lib/liftStats";
 import { clock, duration, type Tone } from "@/lib/liftFormat";
 import { percent } from "@/lib/tahoeTime";
 
@@ -10,20 +14,43 @@ function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+  return sorted.length % 2
+    ? sorted[mid]
+    : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
-const BUCKETS: { label: string; tone: Tone; test: (late: number | null) => boolean }[] = [
-  { label: "On time", tone: "good", test: (d) => d !== null && d <= ON_TIME_MINUTES },
-  { label: "Up to 30 min late", tone: "warning", test: (d) => d !== null && d > ON_TIME_MINUTES && d <= 30 },
-  { label: "30–60 min late", tone: "critical", test: (d) => d !== null && d > 30 && d <= 60 },
-  { label: "Over an hour late", tone: "critical", test: (d) => d !== null && d > 60 },
+const BUCKETS: {
+  label: string;
+  tone: Tone;
+  test: (late: number | null) => boolean;
+}[] = [
+  {
+    label: "On time",
+    tone: "good",
+    test: (d) => d !== null && d <= ON_TIME_MINUTES,
+  },
+  {
+    label: "Up to 30 min late",
+    tone: "warning",
+    test: (d) => d !== null && d > ON_TIME_MINUTES && d <= 30,
+  },
+  {
+    label: "30–60 min late",
+    tone: "critical",
+    test: (d) => d !== null && d > 30 && d <= 60,
+  },
+  {
+    label: "Over an hour late",
+    tone: "critical",
+    test: (d) => d !== null && d > 60,
+  },
 ];
 
 // How a lift's openings spread out over the season, plus a few headline facts
 export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   const days: LiftOpeningDay[] = lift.days;
-  if (days.length === 0) return <p className={styles.emptyState}>No full days tracked yet.</p>;
+  if (days.length === 0)
+    return <p className={styles.emptyState}>No full days tracked yet.</p>;
 
   // Lateness vs the lift's own plan, or vs the resort when it has no posted hours
   const lateness = (d: LiftOpeningDay) => {
@@ -31,14 +58,26 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
     return d.opened !== null && ref !== null ? d.opened - ref : null;
   };
   const rows = [
-    ...BUCKETS.map((b) => ({ ...b, count: days.filter((d) => b.test(lateness(d))).length })),
-    { label: "Didn't open", tone: "neutral" as Tone, count: days.filter((d) => d.opened === null).length },
+    ...BUCKETS.map((b) => ({
+      ...b,
+      count: days.filter((d) => b.test(lateness(d))).length,
+    })),
+    {
+      label: "Didn't open",
+      tone: "neutral" as Tone,
+      count: days.filter((d) => d.opened === null).length,
+    },
   ];
 
   const opens = days.flatMap((d) => (d.opened !== null ? [d.opened] : []));
-  const weekend = (d: LiftOpeningDay) => [0, 6].includes(new Date(`${d.day}T12:00:00Z`).getUTCDay());
+  const weekend = (d: LiftOpeningDay) =>
+    [0, 6].includes(new Date(`${d.day}T12:00:00Z`).getUTCDay());
   const opensOn = (want: boolean) =>
-    median(days.filter((d) => d.opened !== null && weekend(d) === want).map((d) => d.opened!));
+    median(
+      days
+        .filter((d) => d.opened !== null && weekend(d) === want)
+        .map((d) => d.opened!),
+    );
   const weekdays = opensOn(false);
   const weekends = opensOn(true);
   const lates = days.flatMap((d) => {
@@ -48,10 +87,19 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   const typicalDelay = median(lates);
 
   const facts = [
-    { label: "Earliest", value: opens.length ? clock(Math.min(...opens)) : "—" },
+    {
+      label: "Earliest",
+      value: opens.length ? clock(Math.min(...opens)) : "—",
+    },
     { label: "Latest", value: opens.length ? clock(Math.max(...opens)) : "—" },
-    { label: "Weekdays usually", value: weekdays !== null ? clock(weekdays) : "—" },
-    { label: "Weekends usually", value: weekends !== null ? clock(weekends) : "—" },
+    {
+      label: "Weekdays usually",
+      value: weekdays !== null ? clock(weekdays) : "—",
+    },
+    {
+      label: "Weekends usually",
+      value: weekends !== null ? clock(weekends) : "—",
+    },
   ];
 
   return (
@@ -63,7 +111,10 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
             <li key={r.label} className={styles.seasonRow}>
               <span className={styles.seasonName}>{r.label}</span>
               <span className={styles.seasonTrack} aria-hidden="true">
-                <span className={`${styles.seasonBar} ${styles[`bg_tone_${r.tone}`]}`} style={{ width: `${pct}%` }} />
+                <span
+                  className={`${styles.seasonBar} ${styles[`bg_tone_${r.tone}`]}`}
+                  style={{ width: `${pct}%` }}
+                />
               </span>
               <span className={styles.seasonPct}>{pct}%</span>
               <span className={styles.seasonChecks}>
@@ -82,8 +133,12 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
         ))}
       </dl>
       <p className={styles.liftFootnote}>
-        {lift.hasHours ? "Compared with its planned opening" : "No posted hours, so compared with the resort opening"}.
-        {typicalDelay !== null && ` When it's late, it's usually ${duration(typicalDelay)} late.`}
+        {lift.hasHours
+          ? "Compared with its planned opening"
+          : "No posted hours, so compared with the resort opening"}
+        .
+        {typicalDelay !== null &&
+          ` When it's late, it's usually ${duration(typicalDelay)} late.`}
       </p>
     </>
   );
@@ -103,11 +158,14 @@ export function LiftHighlights({
 
   const hoursPct = (l: LiftOpeningStats) => {
     const u = uptime.get(l.liftId);
-    return u ? percent(u.openCount, u.withinHoursCount) ?? 0 : 0;
+    return u ? (percent(u.openCount, u.withinHoursCount) ?? 0) : 0;
   };
-  const daysPct = (l: LiftOpeningStats) => percent(l.daysOpened, l.daysTracked) ?? 0;
+  const daysPct = (l: LiftOpeningStats) =>
+    percent(l.daysOpened, l.daysTracked) ?? 0;
 
-  const avgDays = Math.round(opened.reduce((sum, l) => sum + daysPct(l), 0) / opened.length);
+  const avgDays = Math.round(
+    opened.reduce((sum, l) => sum + daysPct(l), 0) / opened.length,
+  );
   let open = 0;
   let planned = 0;
   for (const l of opened) {
@@ -117,15 +175,29 @@ export function LiftHighlights({
   }
   const allHours = percent(open, planned);
 
-  const byHours = [...opened].sort((a, b) => hoursPct(b) - hoursPct(a) || daysPct(b) - daysPct(a));
-  const byDays = [...opened].sort((a, b) => daysPct(a) - daysPct(b) || hoursPct(a) - hoursPct(b));
+  const byHours = [...opened].sort(
+    (a, b) => hoursPct(b) - hoursPct(a) || daysPct(b) - daysPct(a),
+  );
+  const byDays = [...opened].sort(
+    (a, b) => daysPct(a) - daysPct(b) || hoursPct(a) - hoursPct(b),
+  );
   // Different lifts in each tile, so one bad lift doesn't fill two of them
-  const downMost = [...byHours].reverse().find((l) => l !== byDays[0] && l !== byHours[0]);
+  const downMost = [...byHours]
+    .reverse()
+    .find((l) => l !== byDays[0] && l !== byHours[0]);
   const tiles =
     opened.length >= 3 && downMost
       ? [
-          { label: "Most reliable", lift: byHours[0], note: `${hoursPct(byHours[0])}% of planned hours` },
-          { label: "Fewest days open", lift: byDays[0], note: `Open ${daysPct(byDays[0])}% of the season` },
+          {
+            label: "Most reliable",
+            lift: byHours[0],
+            note: `${hoursPct(byHours[0])}% of planned hours`,
+          },
+          {
+            label: "Fewest days open",
+            lift: byDays[0],
+            note: `Open ${daysPct(byDays[0])}% of the season`,
+          },
           {
             label: "Down the most",
             lift: downMost,
@@ -136,24 +208,42 @@ export function LiftHighlights({
 
   return (
     <>
-      <section className={`${styles.tiles} ${styles.tiles2}`} aria-label="All lifts this season">
+      <section
+        className={`${styles.tiles} ${styles.tiles2}`}
+        aria-label="All lifts this season"
+      >
         <div className={styles.tile}>
           <p className={styles.tileLabel}>Of the season</p>
           <p className={styles.tileValue}>{avgDays}%</p>
-          <p className={styles.tileNote}>Average lift opened on this share of days the resort ran</p>
+          <p className={styles.tileNote}>
+            Average lift opened on this share of days the resort ran
+          </p>
         </div>
         <div className={styles.tile}>
           <p className={styles.tileLabel}>Of planned hours</p>
-          <p className={styles.tileValue}>{allHours === null ? "—" : `${allHours}%`}</p>
-          <p className={styles.tileNote}>Of all lifts&apos; planned hours were running</p>
+          <p className={styles.tileValue}>
+            {allHours === null ? "—" : `${allHours}%`}
+          </p>
+          <p className={styles.tileNote}>
+            Of all lifts&apos; planned hours were running
+          </p>
         </div>
       </section>
       {tiles.length > 0 && (
-        <section className={styles.tiles} aria-label="Standout lifts this season">
+        <section
+          className={styles.tiles}
+          aria-label="Standout lifts this season"
+        >
           {tiles.map((t) => (
-            <Link key={t.label} href={`/lifts/${t.lift.liftId}`} className={`${styles.tile} ${styles.tileLink}`}>
+            <Link
+              key={t.label}
+              href={`/lifts/${t.lift.liftId}`}
+              className={`${styles.tile} ${styles.tileLink}`}
+            >
               <p className={styles.tileLabel}>{t.label}</p>
-              <p className={`${styles.tileValue} ${styles.tileName}`}>{t.lift.name}</p>
+              <p className={`${styles.tileValue} ${styles.tileName}`}>
+                {t.lift.name}
+              </p>
               <p className={styles.tileNote}>{t.note}</p>
             </Link>
           ))}

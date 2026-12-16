@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "All lifts · GoneDownLa",
-  description: "When every Palisades Tahoe lift actually opens, compared with its planned opening and the resort's.",
+  description:
+    "When every Palisades Tahoe lift actually opens, compared with its planned opening and the resort's.",
 };
 
 async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
@@ -58,11 +59,16 @@ export default async function LiftsPage() {
               <>
                 <p className={styles.statusWord}>
                   {openNow}
-                  <span className={styles.statusWordOf}> of {latest.length}</span>
+                  <span className={styles.statusWordOf}>
+                    {" "}
+                    of {latest.length}
+                  </span>
                 </p>
                 <p className={styles.verdict}>Lifts running</p>
                 <p className={styles.updated}>
-                  {asOf ? `From the lift feed at ${formatTahoe(asOf, "h:mm a")}` : ""}
+                  {asOf
+                    ? `From the lift feed at ${formatTahoe(asOf, "h:mm a")}`
+                    : ""}
                   {summary.usualResortOpen !== null &&
                     ` · the resort usually opens at ${clock(summary.usualResortOpen)}`}
                 </p>
@@ -78,15 +84,20 @@ export default async function LiftsPage() {
         <section className={styles.section}>
           <h2 className={styles.bar}>
             Every lift
-            <span className={styles.barNote}>This season · tap a lift for details</span>
+            <span className={styles.barNote}>
+              This season · tap a lift for details
+            </span>
           </h2>
           <div className={styles.panel}>
             <LiftStats summary={summary} latest={latest} uptime={uptime} />
             <p className={styles.liftFootnote}>
-              &ldquo;Of season&rdquo; is the share of days the resort ran that the lift opened at all. &ldquo;Of
-              planned hours&rdquo; is the share of its planned hours it was running. &ldquo;Usually opens&rdquo; is the median time each lift was first seen open over{" "}
-              {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"} the resort ran, checked every 5
-              minutes. On time means within 10 minutes of its planned opening. The resort&apos;s opening is the
+              &ldquo;Of season&rdquo; is the share of days the resort ran that
+              the lift opened at all. &ldquo;Of planned hours&rdquo; is the
+              share of its planned hours it was running. &ldquo;Usually
+              opens&rdquo; is the median time each lift was first seen open over{" "}
+              {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"}{" "}
+              the resort ran, checked every 5 minutes. On time means within 10
+              minutes of its planned opening. The resort&apos;s opening is the
               planned time most lifts share that day.
             </p>
           </div>

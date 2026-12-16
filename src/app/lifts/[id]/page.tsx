@@ -41,12 +41,22 @@ async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const lift = await safe(getLatestLiftStatus(Number((await params).id)), null);
-  return { title: lift ? `${lift.lift_name} · GoneDownLa` : "Lift · GoneDownLa" };
+  return {
+    title: lift ? `${lift.lift_name} · GoneDownLa` : "Lift · GoneDownLa",
+  };
 }
 
-export default async function LiftPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LiftPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const liftId = Number((await params).id);
   if (!Number.isInteger(liftId)) notFound();
 
@@ -62,7 +72,9 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
   ]);
   if (!latest) notFound();
 
-  const stats = computeLiftStats(days, todayKey).lifts.find((l) => l.liftId === liftId);
+  const stats = computeLiftStats(days, todayKey).lifts.find(
+    (l) => l.liftId === liftId,
+  );
   const kind = liftKind(latest.status);
   const up = uptime.get(liftId);
   const seasonPct = up ? percent(up.openCount, up.withinHoursCount) : null;
@@ -70,7 +82,10 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
   const todayRow = daily.find((d) => d.day === todayKey);
   const late = stats?.vsPlanned != null ? lateness(stats.vsPlanned) : null;
   // Timeline treats only the gondola's open statuses as open; mid-station runs count here too
-  const timelinePolls = today.map((p) => ({ ...p, status: liftKind(p.status) === "open" ? "open" : p.status }));
+  const timelinePolls = today.map((p) => ({
+    ...p,
+    status: liftKind(p.status) === "open" ? "open" : p.status,
+  }));
 
   return (
     <>
@@ -81,15 +96,20 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           &lsaquo; All lifts
         </Link>
         <h1 className={styles.pageTitle}>{latest.lift_name}</h1>
-        {latest.mountain_area_name && <p className={styles.pageSub}>{latest.mountain_area_name}</p>}
+        {latest.mountain_area_name && (
+          <p className={styles.pageSub}>{latest.mountain_area_name}</p>
+        )}
 
         <section className={styles.section}>
           <h2 className={styles.bar}>Right now</h2>
           <div className={styles.panel}>
-            <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>{HEADLINES[kind]}</p>
+            <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>
+              {HEADLINES[kind]}
+            </p>
             <p className={styles.updated}>
               {prettyStatus(latest.status)}
-              {latest.created_at && ` · from the lift feed at ${formatTahoe(latest.created_at, "h:mm a")}`}
+              {latest.created_at &&
+                ` · from the lift feed at ${formatTahoe(latest.created_at, "h:mm a")}`}
               {latest.planned_open && latest.planned_close
                 ? ` · planned ${latest.planned_open} to ${latest.planned_close} today`
                 : " · no posted hours today"}
@@ -97,22 +117,36 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           </div>
         </section>
 
-        <section className={`${styles.tiles} ${styles.tiles2}`} aria-label="This season">
+        <section
+          className={`${styles.tiles} ${styles.tiles2}`}
+          aria-label="This season"
+        >
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Of the season</p>
-            <p className={styles.tileValue}>{daysPct === null ? "—" : `${daysPct}%`}</p>
+            <p className={styles.tileValue}>
+              {daysPct === null ? "—" : `${daysPct}%`}
+            </p>
             <p className={styles.tileNote}>
-              {stats ? `Open ${stats.daysOpened} of ${stats.daysTracked} days the resort ran` : "No full days yet"}
+              {stats
+                ? `Open ${stats.daysOpened} of ${stats.daysTracked} days the resort ran`
+                : "No full days yet"}
             </p>
           </div>
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Of planned hours</p>
-            <p className={styles.tileValue}>{seasonPct === null ? "—" : `${seasonPct}%`}</p>
-            <p className={styles.tileNote}>Running during its planned hours this season</p>
+            <p className={styles.tileValue}>
+              {seasonPct === null ? "—" : `${seasonPct}%`}
+            </p>
+            <p className={styles.tileNote}>
+              Running during its planned hours this season
+            </p>
           </div>
         </section>
 
-        <section className={styles.tiles} aria-label="Opening times this season">
+        <section
+          className={styles.tiles}
+          aria-label="Opening times this season"
+        >
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Usually opens</p>
             <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
@@ -122,7 +156,9 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs planned</p>
-            <p className={`${styles.tileValue} ${styles.tileValueSm} ${late ? styles[`text_${late.tone}`] : ""}`}>
+            <p
+              className={`${styles.tileValue} ${styles.tileValueSm} ${late ? styles[`text_${late.tone}`] : ""}`}
+            >
               {late ? late.text : "—"}
             </p>
             <p className={styles.tileNote}>
@@ -136,7 +172,9 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs resort</p>
             <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
-              {stats?.vsResort != null ? afterResort(stats.vsResort).replace(" the resort", "") : "—"}
+              {stats?.vsResort != null
+                ? afterResort(stats.vsResort).replace(" the resort", "")
+                : "—"}
             </p>
             <p className={styles.tileNote}>Compared with the resort opening</p>
           </div>
@@ -145,7 +183,9 @@ export default async function LiftPage({ params }: { params: Promise<{ id: strin
         <section className={styles.section}>
           <h2 className={styles.bar}>
             Today: planned vs actual
-            <span className={styles.barNote}>{formatTahoe(now, "EEEE, MMM d")}</span>
+            <span className={styles.barNote}>
+              {formatTahoe(now, "EEEE, MMM d")}
+            </span>
           </h2>
           <div className={styles.panel}>
             <TodayTimeline

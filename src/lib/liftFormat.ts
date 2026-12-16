@@ -19,13 +19,19 @@ export function duration(minutes: number) {
 
 // Minutes after the planned opening -> "On time" / "25 min late"
 export function lateness(diff: number): { text: string; tone: Tone } {
-  if (diff < -ON_TIME_MINUTES) return { text: `${duration(-diff)} early`, tone: "good" };
+  if (diff < -ON_TIME_MINUTES)
+    return { text: `${duration(-diff)} early`, tone: "good" };
   if (diff <= ON_TIME_MINUTES) return { text: "On time", tone: "good" };
-  return { text: `${duration(diff)} late`, tone: diff <= 30 ? "warning" : "critical" };
+  return {
+    text: `${duration(diff)} late`,
+    tone: diff <= 30 ? "warning" : "critical",
+  };
 }
 
 // Minutes after the resort opened -> "With the resort" / "42 min after the resort"
 export function afterResort(diff: number): string {
   if (Math.abs(diff) <= ON_TIME_MINUTES) return "With the resort";
-  return diff > 0 ? `${duration(diff)} after the resort` : `${duration(-diff)} before the resort`;
+  return diff > 0
+    ? `${duration(diff)} after the resort`
+    : `${duration(-diff)} before the resort`;
 }

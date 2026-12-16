@@ -1,9 +1,5 @@
-import { format, isValid, isWithinInterval, parse } from "date-fns";
-import { utcToZonedTime } from "date-fns-tz";
-
 import type { LiftStatus } from "@/lib/getStatus";
-
-const TAHOE_TIMEZONE = "America/Los_Angeles";
+import { clockToMinutes, formatTahoe, tahoeMinutes } from "@/lib/tahoeTime";
 
 // Used when the feed's hours for today are missing or can't be parsed
 const DEFAULT_OPEN = "8:45 AM";
@@ -11,63 +7,77 @@ const DEFAULT_CLOSE = "4:00 PM";
 
 type Day = keyof LiftStatus["Hours"];
 
-function getTimeInTahoe(date: Date) {
-  return utcToZonedTime(date.toISOString(), TAHOE_TIMEZONE);
-}
-
-// Parses feed times like "8:45 AM" onto the given day
-function parseClockTime(value: string | undefined, day: Date): Date | null {
-  if (!value) return null;
-
-  const time = parse(value.trim(), "h:mm a", day);
-  return isValid(time) ? time : null;
-}
-
 export interface PlannedHours {
   /** e.g. "8:45 AM" */
   open: string;
   /** e.g. "4:00 PM" */
   close: string;
+  /** Minutes after Tahoe midnight */
+  openMinutes: number;
+  closeMinutes: number;
   /** false when the feed's hours were missing/unusable and defaults were used */
   fromFeed: boolean;
   closedForSeason: boolean;
 }
 
+function tahoeWeekday(now: Date) {
+  return formatTahoe(now, "EEEE") as Day;
+}
+
 // The lift's planned hours for the Tahoe calendar day containing `now`
 export function getPlannedHours(
   now: Date,
-  status?: Pick<LiftStatus, "Hours" | "StatusEnglish"> | null
+  status?: Pick<LiftStatus, "Hours" | "StatusEnglish"> | null,
 ): PlannedHours {
-  const nowLocal = getTimeInTahoe(now);
-  const day = format(nowLocal, "EEEE") as Day;
-  const hours = status?.Hours?.[day];
+  const hours = status?.Hours?.[tahoeWeekday(now)];
   const closedForSeason = status?.StatusEnglish === "closed_for_season";
 
-  const open = parseClockTime(hours?.Open, nowLocal);
-  const close = parseClockTime(hours?.Close, nowLocal);
+  const open = hours?.Open?.trim() ?? "";
+  const close = hours?.Close?.trim() ?? "";
+  const openMinutes = clockToMinutes(open);
+  const closeMinutes = clockToMinutes(close);
 
-  if (!open || !close || close <= open) {
-    return { open: DEFAULT_OPEN, close: DEFAULT_CLOSE, fromFeed: false, closedForSeason };
+  if (
+    openMinutes === null ||
+    closeMinutes === null ||
+    closeMinutes <= openMinutes
+  ) {
+    return {
+      open: DEFAULT_OPEN,
+      close: DEFAULT_CLOSE,
+      openMinutes: clockToMinutes(DEFAULT_OPEN)!,
+      closeMinutes: clockToMinutes(DEFAULT_CLOSE)!,
+      fromFeed: false,
+      closedForSeason,
+    };
   }
 
-  return { open: hours!.Open.trim(), close: hours!.Close.trim(), fromFeed: true, closedForSeason };
+  return {
+    open,
+    close,
+    openMinutes,
+    closeMinutes,
+    fromFeed: true,
+    closedForSeason,
+  };
 }
 
+// From the planned opening minute up to (not including) the closing minute
 export function isWithinOperatingHours(
   now: Date,
-  status: Pick<LiftStatus, "Hours" | "StatusEnglish">
+  status: Pick<LiftStatus, "Hours" | "StatusEnglish">,
 ): boolean {
   const planned = getPlannedHours(now, status);
   if (planned.closedForSeason) return false;
 
   if (!planned.fromFeed) {
-    const day = format(getTimeInTahoe(now), "EEEE") as Day;
-    console.warn("Unusable operating hours from feed, using default", { day, hours: status.Hours?.[day] });
+    const day = tahoeWeekday(now);
+    console.warn("Unusable operating hours from feed, using default", {
+      day,
+      hours: status.Hours?.[day],
+    });
   }
 
-  const nowLocal = getTimeInTahoe(now);
-  const open = parseClockTime(planned.open, nowLocal)!;
-  const close = parseClockTime(planned.close, nowLocal)!;
-
-  return isWithinInterval(nowLocal, { start: open, end: close });
+  const nowMinutes = tahoeMinutes(now);
+  return nowMinutes >= planned.openMinutes && nowMinutes < planned.closeMinutes;
 }

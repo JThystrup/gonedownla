@@ -50,8 +50,12 @@
   border-bottom: 3px solid transparent;
 }
 
-.nav a:hover { color: var(--brand-orange); }
-.nav a[aria-current="page"] { border-bottom-color: var(--brand-orange); }
+.nav a:hover {
+  color: var(--brand-orange);
+}
+.nav a[aria-current="page"] {
+  border-bottom-color: var(--brand-orange);
+}
 
 .moreLink {
   display: block;
@@ -63,7 +67,9 @@
   text-decoration: none;
 }
 
-.moreLink:hover { background: var(--brand-orange); }
+.moreLink:hover {
+  background: var(--brand-orange);
+}
 
 .brand {
   display: inline-flex;
@@ -136,10 +142,18 @@
   text-transform: uppercase;
 }
 
-.kind_open { color: var(--status-open); }
-.kind_hold { color: #d99600; }
-.kind_closed { color: var(--status-closed); }
-.kind_scheduled { color: var(--text); }
+.kind_open {
+  color: var(--status-open);
+}
+.kind_hold {
+  color: #d99600;
+}
+.kind_closed {
+  color: var(--status-closed);
+}
+.kind_scheduled {
+  color: var(--text);
+}
 
 .verdict {
   display: flex;
@@ -151,10 +165,18 @@
   text-transform: uppercase;
 }
 
-.tone_good { background: var(--status-open); }
-.tone_warning { background: var(--status-hold); }
-.tone_critical { background: var(--status-closed); }
-.tone_neutral { background: var(--status-scheduled); }
+.tone_good {
+  background: var(--status-open);
+}
+.tone_warning {
+  background: var(--status-hold);
+}
+.tone_critical {
+  background: var(--status-closed);
+}
+.tone_neutral {
+  background: var(--status-scheduled);
+}
 
 .updated {
   margin: 1rem 0 0;
@@ -239,7 +261,9 @@
   border-bottom: 1px solid var(--border);
 }
 
-.seasonRow:last-child { border-bottom: 0; }
+.seasonRow:last-child {
+  border-bottom: 0;
+}
 
 .seasonName {
   font-size: 1.05rem;
@@ -265,7 +289,9 @@
   background: #5c5280;
 }
 
-.seasonBarCurrent { background: var(--brand-orange); }
+.seasonBarCurrent {
+  background: var(--brand-orange);
+}
 
 .seasonPct {
   font-size: 1.35rem;
@@ -304,20 +330,39 @@
   color: var(--text-muted);
 }
 
-.text_good { color: var(--status-open); }
-.text_warning { color: #b98500; }
-.text_critical { color: var(--status-closed); }
-.text_neutral { color: var(--text-muted); }
+.text_good {
+  color: var(--status-open);
+}
+.text_warning {
+  color: #b98500;
+}
+.text_critical {
+  color: var(--status-closed);
+}
+.text_neutral {
+  color: var(--text-muted);
+}
 
-.bg_tone_good { background: var(--status-open); }
-.bg_tone_warning { background: var(--status-hold); }
-.bg_tone_critical { background: var(--status-closed); }
-.bg_tone_neutral { background: var(--status-scheduled); }
+.bg_tone_good {
+  background: var(--status-open);
+}
+.bg_tone_warning {
+  background: var(--status-hold);
+}
+.bg_tone_critical {
+  background: var(--status-closed);
+}
+.bg_tone_neutral {
+  background: var(--status-scheduled);
+}
 
 .liftHead,
 .liftRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 1rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+      0,
+      1fr
+    ) 1rem;
   gap: 1rem;
   align-items: center;
 }
@@ -337,8 +382,12 @@
   padding: 0;
 }
 
-.liftList li { border-bottom: 1px solid var(--border); }
-.liftList li:last-child { border-bottom: 0; }
+.liftList li {
+  border-bottom: 1px solid var(--border);
+}
+.liftList li:last-child {
+  border-bottom: 0;
+}
 
 .liftRow {
   padding: 0.7rem 0;
@@ -347,7 +396,9 @@
 }
 
 .liftRow:hover .liftName,
-.liftRow:hover .liftChevron { color: var(--brand-orange); }
+.liftRow:hover .liftChevron {
+  color: var(--brand-orange);
+}
 
 .liftName {
   font-size: 1rem;
@@ -366,7 +417,9 @@
 
 .liftStat small .text_good,
 .liftStat small .text_warning,
-.liftStat small .text_critical { font-weight: 800; }
+.liftStat small .text_critical {
+  font-weight: 800;
+}
 
 .liftLabel {
   display: none;
@@ -411,10 +464,19 @@
   color: var(--text-muted);
 }
 
-.tiles2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
-.tiles2 .tileValue { font-size: 3.4rem; }
-.tileValueSm { font-size: 1.7rem; }
-.liftPctLabel { display: none; }
+.tiles2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1rem;
+}
+.tiles2 .tileValue {
+  font-size: 3.4rem;
+}
+.tileValueSm {
+  font-size: 1.7rem;
+}
+.liftPctLabel {
+  display: none;
+}
 
 .liftMeter {
   display: block;
@@ -429,7 +491,9 @@
   background: #5c5280;
 }
 
-.breakdown .seasonRow { grid-template-columns: 10.5rem 1fr 3.5rem 7rem; }
+.breakdown .seasonRow {
+  grid-template-columns: 10.5rem 1fr 3.5rem 7rem;
+}
 
 .factRow {
   display: grid;
@@ -458,7 +522,9 @@
   text-decoration: none;
 }
 
-.tileLink:hover .tileName { color: var(--brand-orange); }
+.tileLink:hover .tileName {
+  color: var(--brand-orange);
+}
 
 .tileName {
   font-size: 1.35rem;
@@ -529,11 +595,21 @@
   border-radius: 50%;
 }
 
-.bg_open { background: var(--status-open); }
-.bg_hold { background: var(--status-hold); }
-.bg_closed { background: var(--status-closed); }
-.bg_scheduled { background: var(--status-scheduled); }
-.bg_off { background: var(--status-scheduled); }
+.bg_open {
+  background: var(--status-open);
+}
+.bg_hold {
+  background: var(--status-hold);
+}
+.bg_closed {
+  background: var(--status-closed);
+}
+.bg_scheduled {
+  background: var(--status-scheduled);
+}
+.bg_off {
+  background: var(--status-scheduled);
+}
 
 /* ---------- Today timeline ---------- */
 .timelineSummary {
@@ -593,7 +669,9 @@
   box-shadow: inset -2px 0 0 var(--panel);
 }
 
-.actualRun:first-child { border-radius: 6px 0 0 6px; }
+.actualRun:first-child {
+  border-radius: 6px 0 0 6px;
+}
 
 .offHours {
   position: absolute;
@@ -769,33 +847,110 @@
 
 /* ---------- Small screens ---------- */
 @media (max-width: 640px) {
-  .wordmark { font-size: 1.2rem; }
-  .nav { gap: 0.9rem; }
-  .nav a { font-size: 0.78rem; }
-  .facts { gap: 0.75rem 1.5rem; }
-  .panel { padding: 1.25rem 1rem; }
-  .tiles { grid-template-columns: 1fr; gap: 0.75rem; }
-  .seasonRow { grid-template-columns: 5.5rem 1fr 3rem; gap: 0.6rem; }
-  .seasonChecks { grid-column: 1 / -1; margin-top: -0.4rem; }
-  .liftHead { display: none; }
-  .liftRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 1rem; gap: 0.3rem 0.75rem; }
-  .liftName { grid-column: 1 / 3; grid-row: 1; }
-  .liftNowCell { grid-column: 1 / 3; grid-row: 2; }
-  .liftDaysCell { grid-column: 1; grid-row: 3; }
-  .liftHoursCell { grid-column: 2; grid-row: 3; }
-  .liftDaysCell .liftValue, .liftHoursCell .liftValue { font-size: 0.85rem; }
-  .liftPctLabel { display: inline; font-weight: 600; color: var(--text-muted); }
-  .liftChevron { grid-column: 3; grid-row: 1 / span 3; align-self: center; }
-  .liftNow { font-size: 0.78rem; }
-  .tiles2 { grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
-  .tiles2 .tileValue { font-size: 2.4rem; }
-  .tileValueSm { font-size: 1.5rem; }
-  .factRow { grid-template-columns: 1fr 1fr; }
-  .breakdown .seasonRow { grid-template-columns: 1fr 3rem; }
-  .breakdown .seasonTrack { grid-column: 1 / -1; grid-row: 2; height: 0.5rem; }
-  .breakdown .seasonChecks { grid-row: 3; margin-top: 0; }
-  .chartAxis span { font-size: 0.62rem; }
-  .timeline { --label-w: 3.6rem; }
-  .timelineRowLabel { font-size: 0.65rem; letter-spacing: 0.04em; }
-  .plannedBand span { display: none; }
+  .wordmark {
+    font-size: 1.2rem;
+  }
+  .nav {
+    gap: 0.9rem;
+  }
+  .nav a {
+    font-size: 0.78rem;
+  }
+  .facts {
+    gap: 0.75rem 1.5rem;
+  }
+  .panel {
+    padding: 1.25rem 1rem;
+  }
+  .tiles {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .seasonRow {
+    grid-template-columns: 5.5rem 1fr 3rem;
+    gap: 0.6rem;
+  }
+  .seasonChecks {
+    grid-column: 1 / -1;
+    margin-top: -0.4rem;
+  }
+  .liftHead {
+    display: none;
+  }
+  .liftRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 1rem;
+    gap: 0.3rem 0.75rem;
+  }
+  .liftName {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+  .liftNowCell {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+  .liftDaysCell {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .liftHoursCell {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .liftDaysCell .liftValue,
+  .liftHoursCell .liftValue {
+    font-size: 0.85rem;
+  }
+  .liftPctLabel {
+    display: inline;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .liftChevron {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+  .liftNow {
+    font-size: 0.78rem;
+  }
+  .tiles2 {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .tiles2 .tileValue {
+    font-size: 2.4rem;
+  }
+  .tileValueSm {
+    font-size: 1.5rem;
+  }
+  .factRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .breakdown .seasonRow {
+    grid-template-columns: 1fr 3rem;
+  }
+  .breakdown .seasonTrack {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 0.5rem;
+  }
+  .breakdown .seasonChecks {
+    grid-row: 3;
+    margin-top: 0;
+  }
+  .chartAxis span {
+    font-size: 0.62rem;
+  }
+  .timeline {
+    --label-w: 3.6rem;
+  }
+  .timelineRowLabel {
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+  }
+  .plannedBand span {
+    display: none;
+  }
 }

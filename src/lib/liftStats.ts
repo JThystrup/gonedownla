@@ -51,7 +51,9 @@ function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+  return sorted.length % 2
+    ? sorted[mid]
+    : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
 function mode(values: number[]): number | null {
@@ -70,7 +72,10 @@ function mode(values: number[]): number | null {
 
 // `todayKey` is today's Tahoe date: today only counts for lifts that have
 // already opened, since the rest may still open later.
-export function computeLiftStats(rows: LiftDay[], todayKey: string): LiftStatsSummary {
+export function computeLiftStats(
+  rows: LiftDay[],
+  todayKey: string,
+): LiftStatsSummary {
   // Resort opening each day = the planned opening most lifts share that day
   // (9:00 AM; the gondola's earlier 8:45 start doesn't count as the resort's)
   const plannedByDay = new Map<string, number[]>();
