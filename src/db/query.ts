@@ -10,7 +10,12 @@ import {
   sql,
 } from "drizzle-orm";
 import { db } from "./index";
-import { statuses, type SelectStatus } from "./schema";
+import {
+  statuses,
+  liftStatuses,
+  type SelectStatus,
+  type InsertLiftStatus,
+} from "./schema";
 import { OPEN_STATUSES } from "@/lib/statusKinds";
 import { TAHOE_TZ as TAHOE_TIME_ZONE } from "@/lib/tahoeTime";
 
@@ -161,4 +166,51 @@ export async function getSeasonUptime(): Promise<SeasonUptime[]> {
       ? new Date(r.lastStatusDate).toISOString()
       : "",
   }));
+}
+
+// Same DDL as drizzle/0001_all_lift_statuses.sql. The live database was created
+// from 0000 only, so the first poll after a deploy creates the table itself.
+let liftStatusesTableReady: Promise<unknown> | null = null;
+function ensureLiftStatusesTable() {
+  liftStatusesTableReady ??= (async () => {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS "lift_statuses" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "lift_id" integer NOT NULL,
+      "lift_name" varchar(255) NOT NULL,
+      "mountain_area_id" integer,
+      "mountain_area_name" varchar(255),
+      "lift_type" varchar(255),
+      "status" varchar(255) NOT NULL,
+      "within_hours" boolean,
+      "planned_open" varchar(32),
+      "planned_close" varchar(32),
+      "wait_time" varchar(64),
+      "created_at" timestamp with time zone DEFAULT now()
+    )`);
+    await db.execute(
+      sql`CREATE INDEX IF NOT EXISTS "lift_statuses_lift_id_created_at_idx" ON "lift_statuses" USING btree ("lift_id","created_at")`,
+    );
+  })().catch((error) => {
+    liftStatusesTableReady = null; // try again on the next poll
+    throw error;
+  });
+  return liftStatusesTableReady;
+}
+
+// Records one poll of every lift. Each row carries the poll's timestamp.
+export async function insertLiftStatuses(
+  rows: InsertLiftStatus[],
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  await ensureLiftStatusesTable();
+  try {
+    const inserted = await db
+      .insert(liftStatuses)
+      .values(rows)
+      .returning({ id: liftStatuses.id });
+    return inserted.length;
+  } catch (error) {
+    liftStatusesTableReady = null; // re-check the table on the next poll
+    throw error;
+  }
 }
