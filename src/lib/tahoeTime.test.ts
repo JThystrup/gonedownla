@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   clockToMinutes,
+  minutesToClock,
+  percent,
   seasonStart,
   seasonStartYear,
   tahoeDayKey,
@@ -45,5 +47,25 @@ describe("seasons", () => {
     expect(seasonStart(new Date("2027-03-01T20:00:00Z")).toISOString()).toBe(
       "2026-11-01T07:00:00.000Z",
     );
+  });
+});
+
+describe("minutesToClock", () => {
+  it("formats minutes after midnight", () => {
+    expect(minutesToClock(9 * 60 + 5)).toBe("9:05 AM");
+    expect(minutesToClock(12 * 60)).toBe("12:00 PM");
+    expect(minutesToClock(0)).toBe("12:00 AM");
+    expect(minutesToClock(16 * 60 + 30)).toBe("4:30 PM");
+  });
+});
+
+describe("percent", () => {
+  it("only shows 100% and 0% when they're exact", () => {
+    expect(percent(199, 200)).toBe(99);
+    expect(percent(200, 200)).toBe(100);
+    expect(percent(1, 300)).toBe(1);
+    expect(percent(0, 300)).toBe(0);
+    expect(percent(2, 3)).toBe(67);
+    expect(percent(1, 0)).toBeNull();
   });
 });

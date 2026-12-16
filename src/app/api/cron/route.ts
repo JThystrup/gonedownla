@@ -16,10 +16,11 @@ import type { InsertLiftStatus } from "@/db/schema";
 function isAuthorized(req: Request) {
   if (process.env.NODE_ENV === "development") return true;
 
-  const authHeader =
-    req.headers.get("Authorization") || req.headers.get("authorization");
+  // Without a secret set, "Bearer undefined" would otherwise get in
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
 
-  return authHeader === `Bearer ${process.env.CRON_SECRET}`;
+  return req.headers.get("authorization") === `Bearer ${secret}`;
 }
 
 function errorMessage(error: unknown) {

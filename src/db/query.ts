@@ -16,7 +16,7 @@ import {
   type SelectStatus,
   type InsertLiftStatus,
 } from "./schema";
-import { OPEN_STATUSES } from "@/lib/statusKinds";
+import { OPEN_STATUSES, RUNNING_STATUSES } from "@/lib/statusKinds";
 import { TAHOE_TZ as TAHOE_TIME_ZONE } from "@/lib/tahoeTime";
 
 // Inlined (not a bind param) so GROUP BY sees identical expressions
@@ -213,4 +213,204 @@ export async function insertLiftStatuses(
     liftStatusesTableReady = null; // re-check the table on the next poll
     throw error;
   }
+}
+export interface LiftDay {
+  liftId: number;
+  liftName: string;
+  areaName: string | null;
+  /** Tahoe calendar date, YYYY-MM-DD */
+  day: string;
+  /** The feed's planned opening that day, e.g. "9:00 AM"; null when the lift has no posted hours */
+  plannedOpen: string | null;
+  /** Status at the first poll of the day, to tell a full morning from one that was already open */
+  firstStatus: string;
+  /** First poll of the day that found the lift open, or null if it never opened */
+  firstOpenAt: string | null;
+  /** First poll of the day at all, to spot days where tracking started mid-morning */
+  firstPollAt: string;
+  /** The last poll before firstOpenAt, to spot a gap in polling right before the opening */
+  pollBeforeOpenAt: string | null;
+}
+
+// RUNNING_STATUSES as a SQL list, for raw queries
+const runningList = sql.join(
+  RUNNING_STATUSES.map((s) => sql`${s}`),
+  sql`, `,
+);
+
+// One row per lift per Tahoe day: when it was planned to open and when it first did
+export async function getLiftDays(since: Date): Promise<LiftDay[]> {
+  const rows = await db.execute<{
+    lift_id: number;
+    lift_name: string;
+    area_name: string | null;
+    day: string;
+    planned_open: string | null;
+    first_status: string;
+    first_open_at: Date | string | null;
+    first_poll_at: Date | string;
+    poll_before_open_at: Date | string | null;
+  }>(sql`
+    with days as (
+      select
+        lift_id,
+        (array_agg(lift_name order by created_at desc))[1] as lift_name,
+        (array_agg(mountain_area_name order by created_at desc))[1] as area_name,
+        to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
+        (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
+        (array_agg(status order by created_at))[1] as first_status,
+        min(created_at) filter (where status in (${runningList})) as first_open_at,
+        min(created_at) as first_poll_at
+      from lift_statuses
+      where created_at >= ${since.toISOString()}
+      group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
+    )
+    select
+      days.*,
+      (
+        select max(s.created_at)
+        from lift_statuses s
+        where s.lift_id = days.lift_id
+          and s.created_at >= days.first_poll_at
+          and s.created_at < days.first_open_at
+      ) as poll_before_open_at
+    from days
+    order by day, lift_id
+  `);
+
+  return rows.map((r) => ({
+    liftId: Number(r.lift_id),
+    liftName: r.lift_name,
+    areaName: r.area_name,
+    day: r.day,
+    plannedOpen: r.planned_open,
+    firstStatus: r.first_status,
+    firstOpenAt: r.first_open_at
+      ? new Date(r.first_open_at).toISOString()
+      : null,
+    firstPollAt: new Date(r.first_poll_at).toISOString(),
+    pollBeforeOpenAt: r.poll_before_open_at
+      ? new Date(r.poll_before_open_at).toISOString()
+      : null,
+  }));
+}
+
+// ---------- Per-lift pages ----------
+
+const liftWithinHours = and(
+  eq(liftStatuses.within_hours, true),
+  notIlike(liftStatuses.status, "scheduled"),
+);
+const liftIsOpen = and(
+  liftWithinHours,
+  inArray(liftStatuses.status, RUNNING_STATUSES),
+);
+
+export type LiftPoll = typeof liftStatuses.$inferSelect;
+
+// Every lift as of the most recent poll
+export async function getLatestLiftStatuses(): Promise<LiftPoll[]> {
+  return await db
+    .select()
+    .from(liftStatuses)
+    .where(
+      sql`${liftStatuses.created_at} = (select max(created_at) from lift_statuses)`,
+    )
+    .orderBy(liftStatuses.lift_name);
+}
+
+// The lift's most recent poll, or null if we've never seen it
+export async function getLatestLiftStatus(
+  liftId: number,
+): Promise<LiftPoll | null> {
+  const [row] = await db
+    .select()
+    .from(liftStatuses)
+    .where(eq(liftStatuses.lift_id, liftId))
+    .orderBy(desc(liftStatuses.created_at))
+    .limit(1);
+  return row ?? null;
+}
+
+// Every poll of one lift since midnight Tahoe time, oldest first
+export async function getLiftTodayStatuses(
+  liftId: number,
+): Promise<LiftPoll[]> {
+  return await db
+    .select()
+    .from(liftStatuses)
+    .where(
+      and(
+        eq(liftStatuses.lift_id, liftId),
+        gte(
+          liftStatuses.created_at,
+          sql`date_trunc('day', now() at time zone ${TAHOE_TZ}) at time zone ${TAHOE_TZ}`,
+        ),
+      ),
+    )
+    .orderBy(liftStatuses.created_at);
+}
+
+// Same as getUptimeStats, for one lift (or every lift, keyed by lift id)
+export async function getLiftUptime(
+  since: Date,
+): Promise<Map<number, UptimeStats>> {
+  const rows = await db
+    .select({
+      liftId: liftStatuses.lift_id,
+      count: count(),
+      withinHoursCount:
+        sql<number>`count(*) filter (where ${liftWithinHours})`.mapWith(Number),
+      openCount: sql<number>`count(*) filter (where ${liftIsOpen})`.mapWith(
+        Number,
+      ),
+      firstStatusDate: min(liftStatuses.created_at),
+    })
+    .from(liftStatuses)
+    .where(gte(liftStatuses.created_at, since))
+    .groupBy(liftStatuses.lift_id);
+
+  return new Map(
+    rows.map((r) => [
+      r.liftId,
+      {
+        count: r.count,
+        withinHoursCount: r.withinHoursCount,
+        openCount: r.openCount,
+        firstStatusDate: r.firstStatusDate
+          ? new Date(r.firstStatusDate).toISOString()
+          : "",
+      },
+    ]),
+  );
+}
+
+// Same as getDailyUptime, for one lift
+export async function getLiftDailyUptime(
+  liftId: number,
+  days = 30,
+): Promise<DailyUptime[]> {
+  const localDay = sql<string>`to_char(${liftStatuses.created_at} at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')`;
+
+  return await db
+    .select({
+      day: localDay,
+      withinHoursCount:
+        sql<number>`count(*) filter (where ${liftWithinHours})`.mapWith(Number),
+      openCount: sql<number>`count(*) filter (where ${liftIsOpen})`.mapWith(
+        Number,
+      ),
+    })
+    .from(liftStatuses)
+    .where(
+      and(
+        eq(liftStatuses.lift_id, liftId),
+        gte(
+          liftStatuses.created_at,
+          sql`(date_trunc('day', now() at time zone ${TAHOE_TZ}) - make_interval(days => ${days - 1})) at time zone ${TAHOE_TZ}`,
+        ),
+      ),
+    )
+    .groupBy(localDay)
+    .orderBy(localDay);
 }
