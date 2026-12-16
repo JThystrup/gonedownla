@@ -3,19 +3,20 @@ const MOUNTAIN_AREA_ID = 209;
 // const STATUS_URL = "https://vicomap-cdn.resorts-interactive.com/api/maps/1446";
 const STATUS_URL = "https://mtnpowder.com/feed?resortId=61";
 
-interface ResponseData {
+export interface ResponseData {
   // also has other stuff
   MountainAreas: MountainArea[];
 }
 
-interface MountainArea {
+export interface MountainArea {
   // also has other stuff
   Id: number;
+  Name?: string;
   Lifts: LiftStatus[];
 }
 
 export interface LiftStatus {
-  Id: 849;
+  Id: number;
   Name: string;
   MountainAreaName: string;
   StatusId: number;
@@ -63,7 +64,7 @@ export interface LiftStatus {
   WaitTimeStatus: string;
 }
 
-export async function getStatus() {
+export async function fetchFeed(): Promise<ResponseData> {
   const response = await fetch(STATUS_URL, { cache: "no-store" });
 
   if (!response.ok) {
@@ -71,10 +72,21 @@ export async function getStatus() {
       `Failed to fetch status: ${response.status} ${response.statusText}`
     );
   }
-  
-  const data: ResponseData = await response.json();
 
-  
+  return await response.json();
+}
+
+// Every lift in the feed, with the mountain area it belongs to
+export function getAllLifts(data: ResponseData): { area: MountainArea; lift: LiftStatus }[] {
+  return (data.MountainAreas ?? []).flatMap((area) =>
+    (area.Lifts ?? []).map((lift) => ({ area, lift }))
+  );
+}
+
+// Pass `data` to reuse a feed response that was already fetched
+export async function getStatus(data?: ResponseData) {
+  data ??= await fetchFeed();
+
   const area = data.MountainAreas.find(
     (mountainArea: MountainArea) => mountainArea.Id === MOUNTAIN_AREA_ID
   );
