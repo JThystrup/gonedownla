@@ -2,9 +2,13 @@ import type { LiftDay } from "@/db/query";
 import { RUNNING_STATUSES } from "@/lib/statusKinds";
 import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
 
-// Polls are 5 minutes apart and land a few minutes after the hour, so a lift
+// Polls are POLL_MINUTES (5) apart and land a few minutes after the hour, so a lift
 // that opened right on time is first seen open up to ~8 minutes late.
 export const ON_TIME_MINUTES = 10;
+
+// Later than this is "very late" (red), and later than an hour stands apart
+export const LATE_MINUTES = 30;
+export const VERY_LATE_MINUTES = 60;
 
 export interface LiftOpeningDay {
   /** Tahoe calendar date, YYYY-MM-DD */
@@ -47,7 +51,7 @@ export interface LiftStatsSummary {
   firstDay: string | null;
 }
 
-function median(values: number[]): number | null {
+export function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);

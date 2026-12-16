@@ -3,14 +3,8 @@ import Link from "next/link";
 import styles from "../app/page.module.css";
 import type { LiftPoll, UptimeStats } from "@/db/query";
 import type { LiftStatsSummary } from "@/lib/liftStats";
-import { prettyStatus, RUNNING_STATUSES, statusKind } from "@/lib/statusKinds";
+import { liftKind, prettyStatus } from "@/lib/statusKinds";
 import { percent } from "@/lib/tahoeTime";
-
-export function liftKind(status: string | null | undefined) {
-  return status && RUNNING_STATUSES.includes(status)
-    ? "open"
-    : statusKind(status);
-}
 
 export default function LiftStats({
   summary,

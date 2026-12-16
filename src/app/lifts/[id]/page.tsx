@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import styles from "../../page.module.css";
 import {
@@ -13,32 +14,38 @@ import {
   type LiftPoll,
   type UptimeStats,
 } from "@/db/query";
-import { liftKind } from "@/components/LiftStats";
 import { OpeningBreakdown } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
-import { computeLiftStats } from "@/lib/liftStats";
-import { afterResort, clock, lateness } from "@/lib/liftFormat";
-import { prettyStatus, type StatusKind } from "@/lib/statusKinds";
-import { formatTahoe, percent, seasonStart } from "@/lib/tahoeTime";
+import { computeLiftStats, type LiftOpeningStats } from "@/lib/liftStats";
+import { afterResort, lateness } from "@/lib/liftFormat";
+import { safe } from "@/lib/safe";
+import { liftKind, prettyStatus, STATUS_HEADLINES } from "@/lib/statusKinds";
+import {
+  formatTahoeClock,
+  formatTahoeLongDay,
+  minutesToClock,
+  percent,
+  seasonStart,
+  tahoeDayKey,
+} from "@/lib/tahoeTime";
 
 export const dynamic = "force-dynamic";
 
-const HEADLINES: Record<StatusKind, string> = {
-  open: "Open",
-  hold: "On hold",
-  closed: "Closed",
-  scheduled: "Not open yet",
-};
+// Cached per request, so the metadata and the page share one query
+const latestLiftStatus = cache(async (liftId: number) => {
+  const [lift] = await safe(getLatestLiftStatus(liftId), null);
+  return lift;
+});
 
-async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
-  try {
-    return await promise;
-  } catch (error) {
-    console.error("Query failed", error);
-    return fallback;
+// The note under the "Vs planned" tile
+function vsPlannedNote(stats: LiftOpeningStats | undefined) {
+  if (stats?.plannedDays) {
+    return `On time ${stats.onTimeDays} of ${stats.plannedDays} days`;
   }
+  if (stats && !stats.hasHours) return "No posted hours";
+  return "Typical day";
 }
 
 export async function generateMetadata({
@@ -46,7 +53,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const lift = await safe(getLatestLiftStatus(Number((await params).id)), null);
+  const lift = await latestLiftStatus(Number((await params).id));
   return {
     title: lift ? `${lift.lift_name} · GoneDownLa` : "Lift · GoneDownLa",
   };
@@ -62,9 +69,9 @@ export default async function LiftPage({
 
   const now = new Date();
   const season = seasonStart(now);
-  const todayKey = formatTahoe(now, "yyyy-MM-dd");
-  const [latest, today, daily, days, uptime] = await Promise.all([
-    safe(getLatestLiftStatus(liftId), null),
+  const todayKey = tahoeDayKey(now);
+  const [latest, [today], [daily], [days], [uptime]] = await Promise.all([
+    latestLiftStatus(liftId),
     safe(getLiftTodayStatuses(liftId), [] as LiftPoll[]),
     safe(getLiftDailyUptime(liftId, 30), [] as DailyUptime[]),
     safe(getLiftDays(season), [] as LiftDay[]),
@@ -81,11 +88,6 @@ export default async function LiftPage({
   const daysPct = stats ? percent(stats.daysOpened, stats.daysTracked) : null;
   const todayRow = daily.find((d) => d.day === todayKey);
   const late = stats?.vsPlanned != null ? lateness(stats.vsPlanned) : null;
-  // Timeline treats only the gondola's open statuses as open; mid-station runs count here too
-  const timelinePolls = today.map((p) => ({
-    ...p,
-    status: liftKind(p.status) === "open" ? "open" : p.status,
-  }));
 
   return (
     <>
@@ -104,12 +106,12 @@ export default async function LiftPage({
           <h2 className={styles.bar}>Right now</h2>
           <div className={styles.panel}>
             <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>
-              {HEADLINES[kind]}
+              {STATUS_HEADLINES[kind]}
             </p>
             <p className={styles.updated}>
               {prettyStatus(latest.status)}
               {latest.created_at &&
-                ` · from the lift feed at ${formatTahoe(latest.created_at, "h:mm a")}`}
+                ` · from the lift feed at ${formatTahoeClock(latest.created_at)}`}
               {latest.planned_open && latest.planned_close
                 ? ` · planned ${latest.planned_open} to ${latest.planned_close} today`
                 : " · no posted hours today"}
@@ -150,7 +152,9 @@ export default async function LiftPage({
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Usually opens</p>
             <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
-              {stats?.typicalOpen != null ? clock(stats.typicalOpen) : "—"}
+              {stats?.typicalOpen != null
+                ? minutesToClock(stats.typicalOpen)
+                : "—"}
             </p>
             <p className={styles.tileNote}>Median first open time</p>
           </div>
@@ -161,19 +165,13 @@ export default async function LiftPage({
             >
               {late ? late.text : "—"}
             </p>
-            <p className={styles.tileNote}>
-              {stats?.plannedDays
-                ? `On time ${stats.onTimeDays} of ${stats.plannedDays} days`
-                : stats && !stats.hasHours
-                  ? "No posted hours"
-                  : "Typical day"}
-            </p>
+            <p className={styles.tileNote}>{vsPlannedNote(stats)}</p>
           </div>
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs resort</p>
             <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
               {stats?.vsResort != null
-                ? afterResort(stats.vsResort).replace(" the resort", "")
+                ? afterResort(stats.vsResort, { short: true })
                 : "—"}
             </p>
             <p className={styles.tileNote}>Compared with the resort opening</p>
@@ -183,13 +181,12 @@ export default async function LiftPage({
         <section className={styles.section}>
           <h2 className={styles.bar}>
             Today: planned vs actual
-            <span className={styles.barNote}>
-              {formatTahoe(now, "EEEE, MMM d")}
-            </span>
+            <span className={styles.barNote}>{formatTahoeLongDay(now)}</span>
           </h2>
           <div className={styles.panel}>
             <TodayTimeline
-              polls={timelinePolls}
+              polls={today}
+              kindOf={liftKind}
               plannedOpen={latest.planned_open}
               plannedClose={latest.planned_close}
               now={now.toISOString()}

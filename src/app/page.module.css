@@ -359,10 +359,9 @@
 .liftHead,
 .liftRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
-      0,
-      1fr
-    ) 1rem;
+  grid-template-columns:
+    minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+    1rem;
   gap: 1rem;
   align-items: center;
 }

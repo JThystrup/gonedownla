@@ -60,6 +60,14 @@ export function tahoeMinutes(date: Date | string) {
   return h * 60 + m;
 }
 
+// 545 -> "9:05 AM" (wraps past midnight)
+export function minutesToClock(minutes: number) {
+  const h24 = Math.floor(minutes / 60) % 24;
+  const m = Math.round(minutes % 60);
+  const h = h24 % 12 || 12;
+  return `${h}:${String(m).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+}
+
 // "8:45 AM" -> 525
 export function clockToMinutes(value: string) {
   const match = value.trim().match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);

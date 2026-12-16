@@ -228,12 +228,14 @@ export interface LiftDay {
   firstOpenAt: string | null;
 }
 
+// RUNNING_STATUSES as a SQL list, for raw queries
+const runningList = sql.join(
+  RUNNING_STATUSES.map((s) => sql`${s}`),
+  sql`, `,
+);
+
 // One row per lift per Tahoe day: when it was planned to open and when it first did
 export async function getLiftDays(since: Date): Promise<LiftDay[]> {
-  const openList = sql.join(
-    RUNNING_STATUSES.map((s) => sql`${s}`),
-    sql`, `,
-  );
   const rows = await db.execute<{
     lift_id: number;
     lift_name: string;
@@ -250,7 +252,7 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
       to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD') as day,
       (array_agg(planned_open order by created_at) filter (where planned_open is not null))[1] as planned_open,
       (array_agg(status order by created_at))[1] as first_status,
-      min(created_at) filter (where status in (${openList})) as first_open_at
+      min(created_at) filter (where status in (${runningList})) as first_open_at
     from lift_statuses
     where created_at >= ${since.toISOString()}
     group by lift_id, to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')
@@ -272,15 +274,14 @@ export async function getLiftDays(since: Date): Promise<LiftDay[]> {
 
 // ---------- Per-lift pages ----------
 
-const running = sql.join(
-  RUNNING_STATUSES.map((s) => sql`${s}`),
-  sql`, `,
-);
 const liftWithinHours = and(
   eq(liftStatuses.within_hours, true),
   notIlike(liftStatuses.status, "scheduled"),
 );
-const liftIsOpen = sql`(${liftWithinHours}) and ${liftStatuses.status} in (${running})`;
+const liftIsOpen = and(
+  liftWithinHours,
+  inArray(liftStatuses.status, RUNNING_STATUSES),
+);
 
 export type LiftPoll = typeof liftStatuses.$inferSelect;
 

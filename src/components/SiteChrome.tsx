@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import styles from "../app/page.module.css";
 import Logo from "@/components/Logo";
+import { POLL_MINUTES } from "@/lib/polling";
 
 export function SiteHeader({ active }: { active: "gondola" | "lifts" }) {
   return (
@@ -43,8 +44,8 @@ export function SiteFooter() {
       <div className={styles.wrap}>
         <p>
           GoneDownLa is an unofficial fan project, not affiliated with Palisades
-          Tahoe. Status is checked every 5 minutes from the resort&apos;s public
-          lift feed.
+          Tahoe. Status is checked every {POLL_MINUTES} minutes from the
+          resort&apos;s public lift feed.
         </p>
       </div>
     </footer>

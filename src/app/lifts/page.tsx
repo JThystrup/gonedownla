@@ -9,12 +9,19 @@ import {
   type LiftPoll,
   type UptimeStats,
 } from "@/db/query";
-import LiftStats, { liftKind } from "@/components/LiftStats";
+import LiftStats from "@/components/LiftStats";
 import { LiftHighlights } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
-import { computeLiftStats } from "@/lib/liftStats";
-import { clock } from "@/lib/liftFormat";
-import { formatTahoe, seasonStart } from "@/lib/tahoeTime";
+import { computeLiftStats, ON_TIME_MINUTES } from "@/lib/liftStats";
+import { POLL_MINUTES } from "@/lib/polling";
+import { safe } from "@/lib/safe";
+import { liftKind } from "@/lib/statusKinds";
+import {
+  formatTahoeClock,
+  minutesToClock,
+  seasonStart,
+  tahoeDayKey,
+} from "@/lib/tahoeTime";
 
 export const dynamic = "force-dynamic";
 
@@ -24,24 +31,15 @@ export const metadata: Metadata = {
     "When every Palisades Tahoe lift actually opens, compared with its planned opening and the resort's.",
 };
 
-async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
-  try {
-    return await promise;
-  } catch (error) {
-    console.error("Query failed", error);
-    return fallback;
-  }
-}
-
 export default async function LiftsPage() {
   const now = new Date();
   const season = seasonStart(now);
-  const [latest, days, uptime] = await Promise.all([
+  const [[latest], [days], [uptime]] = await Promise.all([
     safe(getLatestLiftStatuses(), [] as LiftPoll[]),
     safe(getLiftDays(season), [] as LiftDay[]),
     safe(getLiftUptime(season), new Map<number, UptimeStats>()),
   ]);
-  const summary = computeLiftStats(days, formatTahoe(now, "yyyy-MM-dd"));
+  const summary = computeLiftStats(days, tahoeDayKey(now));
   const openNow = latest.filter((p) => liftKind(p.status) === "open").length;
   const asOf = latest[0]?.created_at;
 
@@ -67,10 +65,10 @@ export default async function LiftsPage() {
                 <p className={styles.verdict}>Lifts running</p>
                 <p className={styles.updated}>
                   {asOf
-                    ? `From the lift feed at ${formatTahoe(asOf, "h:mm a")}`
+                    ? `From the lift feed at ${formatTahoeClock(asOf)}`
                     : ""}
                   {summary.usualResortOpen !== null &&
-                    ` · the resort usually opens at ${clock(summary.usualResortOpen)}`}
+                    ` · the resort usually opens at ${minutesToClock(summary.usualResortOpen)}`}
                 </p>
               </>
             ) : (
@@ -96,9 +94,10 @@ export default async function LiftsPage() {
               share of its planned hours it was running. &ldquo;Usually
               opens&rdquo; is the median time each lift was first seen open over{" "}
               {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"}{" "}
-              the resort ran, checked every 5 minutes. On time means within 10
-              minutes of its planned opening. The resort&apos;s opening is the
-              planned time most lifts share that day.
+              the resort ran, checked every {POLL_MINUTES} minutes. On time
+              means within {ON_TIME_MINUTES} minutes of its planned opening. The
+              resort&apos;s opening is the planned time most lifts share that
+              day.
             </p>
           </div>
         </section>

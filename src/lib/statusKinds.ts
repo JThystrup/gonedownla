@@ -27,3 +27,20 @@ export function prettyStatus(status: string): string {
   const s = status.replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// Big status word for each kind
+export const STATUS_HEADLINES: Record<StatusKind, string> = {
+  open: "Open",
+  hold: "On hold",
+  closed: "Closed",
+  scheduled: "Not open yet",
+};
+
+export type Tone = "good" | "warning" | "critical" | "neutral";
+
+// Like statusKind, but a lift running to its mid station counts as open
+export function liftKind(status: string | null | undefined): StatusKind {
+  return status && RUNNING_STATUSES.includes(status)
+    ? "open"
+    : statusKind(status);
+}

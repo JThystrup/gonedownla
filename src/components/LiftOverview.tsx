@@ -3,21 +3,19 @@ import Link from "next/link";
 import styles from "../app/page.module.css";
 import type { UptimeStats } from "@/db/query";
 import {
+  LATE_MINUTES,
+  median,
   ON_TIME_MINUTES,
+  VERY_LATE_MINUTES,
   type LiftOpeningDay,
   type LiftOpeningStats,
 } from "@/lib/liftStats";
-import { clock, duration, type Tone } from "@/lib/liftFormat";
-import { percent } from "@/lib/tahoeTime";
+import { duration } from "@/lib/liftFormat";
+import type { Tone } from "@/lib/statusKinds";
+import { minutesToClock, percent } from "@/lib/tahoeTime";
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[mid]
-    : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
-}
+// Sunday and Saturday, as Date.getUTCDay() numbers them
+const WEEKEND_DAYS = [0, 6];
 
 const BUCKETS: {
   label: string;
@@ -30,19 +28,19 @@ const BUCKETS: {
     test: (d) => d !== null && d <= ON_TIME_MINUTES,
   },
   {
-    label: "Up to 30 min late",
+    label: `Up to ${LATE_MINUTES} min late`,
     tone: "warning",
-    test: (d) => d !== null && d > ON_TIME_MINUTES && d <= 30,
+    test: (d) => d !== null && d > ON_TIME_MINUTES && d <= LATE_MINUTES,
   },
   {
-    label: "30–60 min late",
+    label: `${LATE_MINUTES}–${VERY_LATE_MINUTES} min late`,
     tone: "critical",
-    test: (d) => d !== null && d > 30 && d <= 60,
+    test: (d) => d !== null && d > LATE_MINUTES && d <= VERY_LATE_MINUTES,
   },
   {
     label: "Over an hour late",
     tone: "critical",
-    test: (d) => d !== null && d > 60,
+    test: (d) => d !== null && d > VERY_LATE_MINUTES,
   },
 ];
 
@@ -53,15 +51,29 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
     return <p className={styles.emptyState}>No full days tracked yet.</p>;
 
   // Lateness vs the lift's own plan, or vs the resort when it has no posted hours
-  const lateness = (d: LiftOpeningDay) => {
+  const minutesLate = (d: LiftOpeningDay) => {
     const ref = d.planned ?? d.resortOpen;
     return d.opened !== null && ref !== null ? d.opened - ref : null;
   };
+  // Days it opened with neither its own nor a resort opening to compare
+  // against. Rare, but without this row the bars wouldn't add up to 100%.
+  const noCompare = days.filter(
+    (d) => d.opened !== null && minutesLate(d) === null,
+  ).length;
   const rows = [
     ...BUCKETS.map((b) => ({
       ...b,
-      count: days.filter((d) => b.test(lateness(d))).length,
+      count: days.filter((d) => b.test(minutesLate(d))).length,
     })),
+    ...(noCompare > 0
+      ? [
+          {
+            label: "Opened, nothing to compare",
+            tone: "neutral" as Tone,
+            count: noCompare,
+          },
+        ]
+      : []),
     {
       label: "Didn't open",
       tone: "neutral" as Tone,
@@ -71,7 +83,7 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
 
   const opens = days.flatMap((d) => (d.opened !== null ? [d.opened] : []));
   const weekend = (d: LiftOpeningDay) =>
-    [0, 6].includes(new Date(`${d.day}T12:00:00Z`).getUTCDay());
+    WEEKEND_DAYS.includes(new Date(`${d.day}T12:00:00Z`).getUTCDay());
   const opensOn = (want: boolean) =>
     median(
       days
@@ -81,7 +93,7 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   const weekdays = opensOn(false);
   const weekends = opensOn(true);
   const lates = days.flatMap((d) => {
-    const l = lateness(d);
+    const l = minutesLate(d);
     return l !== null && l > ON_TIME_MINUTES ? [l] : [];
   });
   const typicalDelay = median(lates);
@@ -89,16 +101,19 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   const facts = [
     {
       label: "Earliest",
-      value: opens.length ? clock(Math.min(...opens)) : "—",
+      value: opens.length ? minutesToClock(Math.min(...opens)) : "—",
     },
-    { label: "Latest", value: opens.length ? clock(Math.max(...opens)) : "—" },
+    {
+      label: "Latest",
+      value: opens.length ? minutesToClock(Math.max(...opens)) : "—",
+    },
     {
       label: "Weekdays usually",
-      value: weekdays !== null ? clock(weekdays) : "—",
+      value: weekdays !== null ? minutesToClock(weekdays) : "—",
     },
     {
       label: "Weekends usually",
-      value: weekends !== null ? clock(weekends) : "—",
+      value: weekends !== null ? minutesToClock(weekends) : "—",
     },
   ];
 

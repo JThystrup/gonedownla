@@ -1,9 +1,8 @@
 import styles from "../app/page.module.css";
 import type { SelectStatus } from "@/db/schema";
 import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
-import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
-
-const POLL_MINUTES = 5;
+import { POLL_MINUTES } from "@/lib/polling";
+import { clockToMinutes, minutesToClock, tahoeMinutes } from "@/lib/tahoeTime";
 
 // The timeline shows at least 7 AM to 6 PM, with an axis tick every 2 hours
 const DEFAULT_START_MIN = 7 * 60;
@@ -21,13 +20,6 @@ const KIND_LABEL: Record<RunKind, string> = {
   scheduled: "Not open yet",
   off: "Outside planned hours",
 };
-
-function fmt(min: number) {
-  const h24 = Math.floor(min / 60) % 24;
-  const m = Math.round(min % 60);
-  const h = h24 % 12 || 12;
-  return `${h}:${String(m).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
-}
 
 function fmtDuration(min: number) {
   const h = Math.floor(min / 60);
@@ -53,6 +45,7 @@ function summaryText({
   plannedOpen,
   nowMin,
   openPolls,
+  kindOf,
 }: {
   polls: SelectStatus[];
   runs: Run[];
@@ -61,13 +54,14 @@ function summaryText({
   plannedOpen: string | null;
   nowMin: number;
   openPolls: number;
+  kindOf: (status: string) => StatusKind;
 }) {
   if (open === null || close === null) return "No planned hours today.";
 
   // Like the tile, skip in-hours checks that still say "scheduled": the feed
   // usually lags a few minutes behind the opening time.
   const lagging = polls.filter(
-    (p) => p.within_hours && statusKind(p.status) === "scheduled",
+    (p) => p.within_hours && kindOf(p.status) === "scheduled",
   ).length;
   const plannedSoFar = Math.max(
     0,
@@ -87,6 +81,7 @@ export default function TodayTimeline({
   plannedClose,
   now,
   openPolls,
+  kindOf = statusKind,
 }: {
   polls: SelectStatus[];
   plannedOpen: string | null;
@@ -94,6 +89,8 @@ export default function TodayTimeline({
   now: string;
   /** Today's open checks during planned hours, the same count the uptime tile uses */
   openPolls: number;
+  /** How to read a status; lifts pass liftKind so mid-station runs count as open */
+  kindOf?: (status: string) => StatusKind;
 }) {
   const open = plannedOpen ? clockToMinutes(plannedOpen) : null;
   const close = plannedClose ? clockToMinutes(plannedClose) : null;
@@ -118,7 +115,7 @@ export default function TodayTimeline({
       ? Math.min(tahoeMinutes(next), t + POLL_MINUTES * 3)
       : Math.min(t + POLL_MINUTES, nowMin);
     if (tEnd <= start || t >= end) return;
-    const statusK = statusKind(poll.status);
+    const statusK = kindOf(poll.status);
     const kind: RunKind =
       statusK !== "open" && poll.within_hours === false ? "off" : statusK;
     const last = runs[runs.length - 1];
@@ -150,6 +147,7 @@ export default function TodayTimeline({
           plannedOpen,
           nowMin,
           openPolls,
+          kindOf,
         })}
       </p>
 
@@ -181,7 +179,7 @@ export default function TodayTimeline({
                 className={`${styles.actualRun} ${styles[`bg_${r.kind}`]}`}
                 style={{ left: pos(r.start), width: width(r.start, r.end) }}
                 tabIndex={0}
-                data-tip={`${r.label} · ${fmt(r.start)} – ${fmt(r.end)}`}
+                data-tip={`${r.label} · ${minutesToClock(r.start)} – ${minutesToClock(r.end)}`}
               />
             ))}
             {runs.length > 0 && open !== null && close !== null && (
@@ -206,7 +204,7 @@ export default function TodayTimeline({
         <div className={styles.timelineAxis}>
           {ticks.map((m) => (
             <span key={m} style={{ left: pos(m) }}>
-              {fmt(m).replace(":00", "")}
+              {minutesToClock(m).replace(":00", "")}
             </span>
           ))}
         </div>
