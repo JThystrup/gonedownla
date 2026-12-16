@@ -6,6 +6,8 @@ One Railway project with two services:
 - **gonedownla**: this repo, built from the `Dockerfile` (settings in `railway.json`).
   The same container also runs `scripts/poller.mjs`, which calls `/api/cron` every
   5 minutes when `ENABLE_POLLER=1`. No separate cron service is needed.
+  Before each deploy, Railway runs `drizzle-kit migrate` (`preDeployCommand` in `railway.json`).
+  Both migrations use `IF NOT EXISTS`, so this is safe on the copied database.
 
 Expected cost: the Hobby plan, $5/month, which includes $5 of usage; this app should fit in it.
 
