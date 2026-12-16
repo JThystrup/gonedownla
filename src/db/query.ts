@@ -1,19 +1,36 @@
-import { count, desc, eq, and, gte, inArray, min, notIlike, sql } from "drizzle-orm";
+import {
+  count,
+  desc,
+  eq,
+  and,
+  gte,
+  inArray,
+  min,
+  notIlike,
+  sql,
+} from "drizzle-orm";
 import { db } from "./index";
-import { statuses, liftStatuses, type SelectStatus, type InsertLiftStatus } from "./schema";
+import {
+  statuses,
+  liftStatuses,
+  type SelectStatus,
+  type InsertLiftStatus,
+} from "./schema";
 import { OPEN_STATUSES } from "@/lib/statusKinds";
+import { TAHOE_TZ as TAHOE_TIME_ZONE } from "@/lib/tahoeTime";
 
 // Inlined (not a bind param) so GROUP BY sees identical expressions
-const TAHOE_TZ = sql.raw(`'America/Los_Angeles'`);
+const TAHOE_TZ = sql.raw(`'${TAHOE_TIME_ZONE}'`);
 
-export async function getRecentStatuses(): Promise<SelectStatus[]> {
-  return await db
+// The most recent poll, or null before the first one
+export async function getLatestStatus(): Promise<SelectStatus | null> {
+  const [row] = await db
     .select()
     .from(statuses)
     .orderBy(desc(statuses.created_at))
-    .limit(10);
+    .limit(1);
+  return row ?? null;
 }
-
 
 export interface UptimeStats {
   count: number;
@@ -26,7 +43,7 @@ export interface UptimeStats {
 // 8:45 poll most mornings, and Friday's later start), so it isn't downtime.
 const withinHours = and(
   eq(statuses.within_hours, true),
-  notIlike(statuses.status, "scheduled")
+  notIlike(statuses.status, "scheduled"),
 );
 const isOpen = and(withinHours, inArray(statuses.status, OPEN_STATUSES));
 
@@ -35,7 +52,8 @@ export async function getUptimeStats(since?: Date): Promise<UptimeStats> {
   const [result] = await db
     .select({
       count: count(),
-      withinHoursCount: sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
+      withinHoursCount:
+        sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
       openCount: sql<number>`count(*) filter (where ${isOpen})`.mapWith(Number),
       firstStatusDate: min(statuses.created_at),
     })
@@ -52,7 +70,7 @@ export async function getUptimeStats(since?: Date): Promise<UptimeStats> {
 
 export async function insertStatus(
   status: string,
-  within_hours: boolean
+  within_hours: boolean,
 ): Promise<SelectStatus> {
   const result = await db
     .insert(statuses)
@@ -61,10 +79,9 @@ export async function insertStatus(
       within_hours,
     })
     .returning();
-  
+
   return result[0];
 }
-
 
 export interface DailyUptime {
   /** Tahoe calendar date, YYYY-MM-DD */
@@ -80,15 +97,16 @@ export async function getDailyUptime(days = 30): Promise<DailyUptime[]> {
   const rows = await db
     .select({
       day: localDay,
-      withinHoursCount: sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
+      withinHoursCount:
+        sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
       openCount: sql<number>`count(*) filter (where ${isOpen})`.mapWith(Number),
     })
     .from(statuses)
     .where(
       gte(
         statuses.created_at,
-        sql`(date_trunc('day', now() at time zone ${TAHOE_TZ}) - make_interval(days => ${days - 1})) at time zone ${TAHOE_TZ}`
-      )
+        sql`(date_trunc('day', now() at time zone ${TAHOE_TZ}) - make_interval(days => ${days - 1})) at time zone ${TAHOE_TZ}`,
+      ),
     )
     .groupBy(localDay)
     .orderBy(localDay);
@@ -104,12 +122,11 @@ export async function getTodayStatuses(): Promise<SelectStatus[]> {
     .where(
       gte(
         statuses.created_at,
-        sql`date_trunc('day', now() at time zone ${TAHOE_TZ}) at time zone ${TAHOE_TZ}`
-      )
+        sql`date_trunc('day', now() at time zone ${TAHOE_TZ}) at time zone ${TAHOE_TZ}`,
+      ),
     )
     .orderBy(statuses.created_at);
 }
-
 
 export interface SeasonUptime {
   /** Year the season starts in: 2025 = Nov 1 2025 to Oct 31 2026 */
@@ -128,7 +145,8 @@ export async function getSeasonUptime(): Promise<SeasonUptime[]> {
   const rows = await db
     .select({
       season,
-      withinHoursCount: sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
+      withinHoursCount:
+        sql<number>`count(*) filter (where ${withinHours})`.mapWith(Number),
       openCount: sql<number>`count(*) filter (where ${isOpen})`.mapWith(Number),
       firstStatusDate: min(statuses.created_at),
       lastStatusDate: sql<Date>`max(${statuses.created_at})`,
@@ -141,8 +159,12 @@ export async function getSeasonUptime(): Promise<SeasonUptime[]> {
     season: Number(r.season),
     withinHoursCount: r.withinHoursCount,
     openCount: r.openCount,
-    firstStatusDate: r.firstStatusDate ? new Date(r.firstStatusDate).toISOString() : "",
-    lastStatusDate: r.lastStatusDate ? new Date(r.lastStatusDate).toISOString() : "",
+    firstStatusDate: r.firstStatusDate
+      ? new Date(r.firstStatusDate).toISOString()
+      : "",
+    lastStatusDate: r.lastStatusDate
+      ? new Date(r.lastStatusDate).toISOString()
+      : "",
   }));
 }
 
@@ -166,7 +188,7 @@ function ensureLiftStatusesTable() {
       "created_at" timestamp with time zone DEFAULT now()
     )`);
     await db.execute(
-      sql`CREATE INDEX IF NOT EXISTS "lift_statuses_lift_id_created_at_idx" ON "lift_statuses" USING btree ("lift_id","created_at")`
+      sql`CREATE INDEX IF NOT EXISTS "lift_statuses_lift_id_created_at_idx" ON "lift_statuses" USING btree ("lift_id","created_at")`,
     );
   })().catch((error) => {
     liftStatusesTableReady = null; // try again on the next poll
@@ -175,15 +197,16 @@ function ensureLiftStatusesTable() {
   return liftStatusesTableReady;
 }
 
-// Records one poll of every lift, all with the same timestamp
-export async function insertLiftStatuses(rows: InsertLiftStatus[]): Promise<number> {
+// Records one poll of every lift. Each row carries the poll's timestamp.
+export async function insertLiftStatuses(
+  rows: InsertLiftStatus[],
+): Promise<number> {
   if (rows.length === 0) return 0;
   await ensureLiftStatusesTable();
-  const created_at = new Date();
   try {
     const inserted = await db
       .insert(liftStatuses)
-      .values(rows.map((row) => ({ ...row, created_at })))
+      .values(rows)
       .returning({ id: liftStatuses.id });
     return inserted.length;
   } catch (error) {
