@@ -12,16 +12,19 @@ import {
 import { db } from "./index";
 import { statuses, type SelectStatus } from "./schema";
 import { OPEN_STATUSES } from "@/lib/statusKinds";
+import { TAHOE_TZ as TAHOE_TIME_ZONE } from "@/lib/tahoeTime";
 
 // Inlined (not a bind param) so GROUP BY sees identical expressions
-const TAHOE_TZ = sql.raw(`'America/Los_Angeles'`);
+const TAHOE_TZ = sql.raw(`'${TAHOE_TIME_ZONE}'`);
 
-export async function getRecentStatuses(): Promise<SelectStatus[]> {
-  return await db
+// The most recent poll, or null before the first one
+export async function getLatestStatus(): Promise<SelectStatus | null> {
+  const [row] = await db
     .select()
     .from(statuses)
     .orderBy(desc(statuses.created_at))
-    .limit(10);
+    .limit(1);
+  return row ?? null;
 }
 
 export interface UptimeStats {

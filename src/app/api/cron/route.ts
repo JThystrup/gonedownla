@@ -1,5 +1,3 @@
-import { revalidatePath } from "next/cache";
-
 import { getStatus } from "@/lib/getStatus";
 import { isWithinOperatingHours } from "@/lib/operatingHours";
 import { insertStatus } from "@/db/query";
@@ -21,7 +19,12 @@ export async function GET(req: Request) {
   try {
     const status = await getStatus();
 
-    if (!status) return Response.error();
+    if (!status) {
+      return Response.json(
+        { error: "Base to Base not found in feed" },
+        { status: 502 },
+      );
+    }
 
     const within_hours = isWithinOperatingHours(new Date(), status);
 
@@ -30,10 +33,10 @@ export async function GET(req: Request) {
       within_hours,
     );
 
-    revalidatePath("/");
-
     return Response.json(insertedStatus);
   } catch (error) {
-    return Response.json({ error }, { status: 500 });
+    console.error("Poll failed", error);
+    const message = error instanceof Error ? error.message : String(error);
+    return Response.json({ error: message }, { status: 500 });
   }
 }

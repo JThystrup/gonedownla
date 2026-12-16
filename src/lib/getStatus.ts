@@ -1,6 +1,5 @@
 const BASE_TO_BASE_ID = 849;
 const MOUNTAIN_AREA_ID = 209;
-// const STATUS_URL = "https://vicomap-cdn.resorts-interactive.com/api/maps/1446";
 const STATUS_URL = "https://mtnpowder.com/feed?resortId=61";
 
 interface ResponseData {
@@ -14,8 +13,17 @@ interface MountainArea {
   Lifts: LiftStatus[];
 }
 
+type Weekday =
+  | "Sunday"
+  | "Monday"
+  | "Tuesday"
+  | "Wednesday"
+  | "Thursday"
+  | "Friday"
+  | "Saturday";
+
 export interface LiftStatus {
-  Id: 849;
+  Id: number;
   Name: string;
   MountainAreaName: string;
   StatusId: number;
@@ -27,36 +35,7 @@ export interface LiftStatus {
   UpdateDate: string;
   LiftType: string;
   LiftIcon: string;
-  Hours: {
-    Sunday: {
-      Open: string;
-      Close: string;
-    };
-    Monday: {
-      Open: string;
-      Close: string;
-    };
-    Tuesday: {
-      Open: string;
-      Close: string;
-    };
-    Wednesday: {
-      Open: string;
-      Close: string;
-    };
-    Thursday: {
-      Open: string;
-      Close: string;
-    };
-    Friday: {
-      Open: string;
-      Close: string;
-    };
-    Saturday: {
-      Open: string;
-      Close: string;
-    };
-  };
+  Hours: Record<Weekday, { Open: string; Close: string }>;
   NightHours: string;
   WaitTime: string;
   WaitTimeString: string;
