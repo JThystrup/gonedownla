@@ -36,8 +36,11 @@ export default function SeasonHistory({
         const current = s.season === currentSeason;
         // Only call out partial coverage when tracking started after the season did
         // (before opening day, or after November when we don't know it)
-        const firstDay = s.firstStatusDate && formatTahoe(s.firstStatusDate, "yyyy-MM-dd");
-        const startedLate = firstDay && firstDay > (OPENING_DAYS[s.season] ?? `${s.season}-11-30`);
+        const firstDay =
+          s.firstStatusDate && formatTahoe(s.firstStatusDate, "yyyy-MM-dd");
+        const startedLate =
+          firstDay &&
+          firstDay > (OPENING_DAYS[s.season] ?? `${s.season}-11-30`);
         const note = current
           ? "So far"
           : startedLate
@@ -57,7 +60,8 @@ export default function SeasonHistory({
             </span>
             <span className={styles.seasonPct}>{s.pct}%</span>
             <span className={styles.seasonChecks}>
-              {s.openCount.toLocaleString("en-US")} / {s.withinHoursCount.toLocaleString("en-US")} checks open
+              {s.openCount.toLocaleString("en-US")} /{" "}
+              {s.withinHoursCount.toLocaleString("en-US")} checks open
             </span>
           </li>
         );

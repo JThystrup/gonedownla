@@ -20,7 +20,7 @@ export interface LiftStatus {
   MountainAreaName: string;
   StatusId: number;
   // Status is sentence case
-  Status: String;
+  Status: string;
   // StatusEnglish is snake_case
   StatusEnglish: string;
   FirstTracks: string;
@@ -68,28 +68,26 @@ export async function getStatus() {
 
   if (!response.ok) {
     throw new Error(
-      `Failed to fetch status: ${response.status} ${response.statusText}`
+      `Failed to fetch status: ${response.status} ${response.statusText}`,
     );
   }
-  
+
   const data: ResponseData = await response.json();
 
-  
   const area = data.MountainAreas.find(
-    (mountainArea: MountainArea) => mountainArea.Id === MOUNTAIN_AREA_ID
+    (mountainArea: MountainArea) => mountainArea.Id === MOUNTAIN_AREA_ID,
   );
   if (!area) throw new Error("mountain area not found");
 
   const baseToBaseStatus = area.Lifts.find(
-    (liftStatus: LiftStatus) => liftStatus.Id === BASE_TO_BASE_ID
+    (liftStatus: LiftStatus) => liftStatus.Id === BASE_TO_BASE_ID,
   );
 
   return baseToBaseStatus;
 }
 
 export type CurrentStatusResult =
-  | { ok: true; lift: LiftStatus }
-  | { ok: false; error: string };
+  { ok: true; lift: LiftStatus } | { ok: false; error: string };
 
 // Never throws, so the page can still render history when the feed is down
 export async function getStatusSafe(): Promise<CurrentStatusResult> {
@@ -99,6 +97,9 @@ export async function getStatusSafe(): Promise<CurrentStatusResult> {
     return { ok: true, lift };
   } catch (error) {
     console.error("Failed to get current status", error);
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
