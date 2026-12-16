@@ -1,12 +1,28 @@
 import styles from "./page.module.css";
 import { getStatusSafe } from "@/lib/getStatus";
 import { getPlannedHours, isWithinOperatingHours } from "@/lib/operatingHours";
-import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
-import { formatTahoe, percent, seasonStart } from "@/lib/tahoeTime";
+import {
+  prettyStatus,
+  STATUS_HEADLINES,
+  statusKind,
+  type StatusKind,
+  type Tone,
+} from "@/lib/statusKinds";
+import { safe } from "@/lib/safe";
+import {
+  formatTahoeClock,
+  formatTahoeDateTime,
+  formatTahoeFullDate,
+  formatTahoeLongDay,
+  percent,
+  seasonStart,
+  seasonStartYear,
+  tahoeDayKey,
+} from "@/lib/tahoeTime";
 import {
   getDailyUptime,
   getSeasonUptime,
-  getRecentStatuses,
+  getLatestStatus,
   getTodayStatuses,
   getUptimeStats,
   type DailyUptime,
@@ -23,46 +39,74 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 export const dynamic = "force-dynamic";
 
-const EMPTY_STATS: UptimeStats = { count: 0, withinHoursCount: 0, openCount: 0, firstStatusDate: "" };
+const EMPTY_STATS: UptimeStats = {
+  count: 0,
+  withinHoursCount: 0,
+  openCount: 0,
+  firstStatusDate: "",
+};
 
-// History should still render if one query fails, and vice versa
-async function safe<T>(promise: Promise<T>, fallback: T): Promise<[T, boolean]> {
-  try {
-    return [await promise, true];
-  } catch (error) {
-    console.error("Query failed", error);
-    return [fallback, false];
-  }
-}
-
-type Tone = "good" | "warning" | "critical" | "neutral";
-
-function verdict(plannedNow: boolean, kind: StatusKind): { text: string; tone: Tone } {
+function verdict(
+  plannedNow: boolean,
+  kind: StatusKind,
+): { text: string; tone: Tone } {
   if (plannedNow) {
     if (kind === "open") return { text: "Running as planned", tone: "good" };
-    if (kind === "scheduled") return { text: "Should open any minute", tone: "neutral" };
-    if (kind === "hold") return { text: "On hold during planned hours", tone: "warning" };
+    if (kind === "scheduled")
+      return { text: "Should open any minute", tone: "neutral" };
+    if (kind === "hold")
+      return { text: "On hold during planned hours", tone: "warning" };
     return { text: "Down during planned hours", tone: "critical" };
   }
-  if (kind === "open") return { text: "Running outside planned hours", tone: "good" };
+  if (kind === "open")
+    return { text: "Running outside planned hours", tone: "good" };
   return { text: "Outside planned hours", tone: "neutral" };
 }
 
-const HEADLINES: Record<StatusKind, string> = {
-  open: "Open",
-  hold: "On hold",
-  closed: "Closed",
-  scheduled: "Not open yet",
-};
+// The feed's own wording when it's live, else our version of the last poll's
+function statusLabel(liveStatus: string | null, raw: string | null) {
+  if (liveStatus) return liveStatus;
+  if (raw) return prettyStatus(raw);
+  return "Unknown";
+}
+
+// Where the "Right now" status came from, and when
+function updatedText({
+  live,
+  actualLabel,
+  actualAsOf,
+  now,
+}: {
+  live: boolean;
+  actualLabel: string;
+  actualAsOf: Date | null;
+  now: Date;
+}) {
+  if (live) {
+    return `${actualLabel} · live from the lift feed at ${formatTahoeClock(now)}`;
+  }
+  if (actualAsOf) {
+    return `Feed unavailable · last seen ${actualLabel.toLowerCase()} at ${formatTahoeDateTime(actualAsOf)}`;
+  }
+  return "Feed unavailable and no history yet";
+}
 
 export default async function Home() {
   const now = new Date();
   const season = seasonStart(now);
-  const [current, [stats], [seasonStats], [recent], [today], [daily, historyOk], [bySeason]] = await Promise.all([
+  const [
+    current,
+    [stats],
+    [seasonStats],
+    [lastPoll],
+    [today],
+    [daily, historyOk],
+    [bySeason],
+  ] = await Promise.all([
     getStatusSafe(),
     safe(getUptimeStats(), EMPTY_STATS),
     safe(getUptimeStats(season), EMPTY_STATS),
-    safe(getRecentStatuses(), [] as SelectStatus[]),
+    safe(getLatestStatus(), null),
     safe(getTodayStatuses(), [] as SelectStatus[]),
     safe(getDailyUptime(30), [] as DailyUptime[]),
     safe(getSeasonUptime(), [] as SeasonUptime[]),
@@ -73,17 +117,18 @@ export default async function Home() {
   const plannedNow = lift
     ? isWithinOperatingHours(now, lift)
     : // Feed down: fall back to the most recent poll's view of the hours
-      Boolean(recent[0]?.within_hours);
+      Boolean(lastPoll?.within_hours);
 
   // When the feed is down, show the most recent recorded poll instead
-  const lastPoll = recent[0];
   const actualRaw = lift?.StatusEnglish ?? lastPoll?.status ?? null;
   const kind: StatusKind = actualRaw ? statusKind(actualRaw) : "scheduled"; // neutral styling when unknown
-  const actualLabel = lift ? String(lift.Status) : actualRaw ? prettyStatus(actualRaw) : "Unknown";
-  const actualAsOf = lift ? now : lastPoll?.created_at ?? null;
-  const v = actualRaw ? verdict(plannedNow, kind) : { text: "Live status unavailable", tone: "neutral" as Tone };
+  const actualLabel = statusLabel(lift?.Status ?? null, actualRaw);
+  const actualAsOf = lift ? now : (lastPoll?.created_at ?? null);
+  const statusVerdict = actualRaw
+    ? verdict(plannedNow, kind)
+    : { text: "Live status unavailable", tone: "neutral" as Tone };
 
-  const todayKey = formatTahoe(now, "yyyy-MM-dd");
+  const todayKey = tahoeDayKey(now);
 
   const todayRow = daily.find((d) => d.day === todayKey);
 
@@ -104,18 +149,22 @@ export default async function Home() {
           <h2 className={styles.bar}>Right now</h2>
           <div className={styles.panel}>
             <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>
-              {actualRaw ? HEADLINES[kind] : "Unknown"}
+              {actualRaw ? STATUS_HEADLINES[kind] : "Unknown"}
             </p>
             <p className={styles.verdict}>
-              <span className={`${styles.dot} ${styles[`tone_${v.tone}`]}`} aria-hidden="true" />
-              {v.text}
+              <span
+                className={`${styles.dot} ${styles[`tone_${statusVerdict.tone}`]}`}
+                aria-hidden="true"
+              />
+              {statusVerdict.text}
             </p>
             <p className={styles.updated}>
-              {lift
-                ? `${actualLabel} · live from the lift feed at ${formatTahoe(now, "h:mm a")}`
-                : actualAsOf
-                  ? `Feed unavailable · last seen ${actualLabel.toLowerCase()} at ${formatTahoe(actualAsOf, "MMM d, h:mm a")}`
-                  : "Feed unavailable and no history yet"}
+              {updatedText({
+                live: Boolean(lift),
+                actualLabel,
+                actualAsOf,
+                now,
+              })}
             </p>
           </div>
         </section>
@@ -123,8 +172,12 @@ export default async function Home() {
         <StatTiles
           allTime={percent(stats.openCount, stats.withinHoursCount)}
           season={percent(seasonStats.openCount, seasonStats.withinHoursCount)}
-          seasonLabel={`Since ${formatTahoe(season, "MMM d, yyyy")}`}
-          today={todayRow ? percent(todayRow.openCount, todayRow.withinHoursCount) : null}
+          seasonLabel={`Since ${formatTahoeFullDate(season)}`}
+          today={
+            todayRow
+              ? percent(todayRow.openCount, todayRow.withinHoursCount)
+              : null
+          }
           count={stats.count}
           since={stats.firstStatusDate}
         />
@@ -132,7 +185,7 @@ export default async function Home() {
         <section className={styles.section}>
           <h2 className={styles.bar}>
             Today: planned vs actual
-            <span className={styles.barNote}>{formatTahoe(now, "EEEE, MMM d")}</span>
+            <span className={styles.barNote}>{formatTahoeLongDay(now)}</span>
           </h2>
           <div className={styles.panel}>
             <TodayTimeline
@@ -159,10 +212,15 @@ export default async function Home() {
           <section className={styles.section}>
             <h2 className={styles.bar}>
               By season
-              <span className={styles.barNote}>Share of planned hours open</span>
+              <span className={styles.barNote}>
+                Share of planned hours open
+              </span>
             </h2>
             <div className={styles.panel}>
-              <SeasonHistory seasons={bySeason} currentSeason={Number(formatTahoe(season, "yyyy"))} />
+              <SeasonHistory
+                seasons={bySeason}
+                currentSeason={seasonStartYear(now)}
+              />
             </div>
           </section>
         )}

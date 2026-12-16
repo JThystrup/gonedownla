@@ -3,12 +3,8 @@ import Link from "next/link";
 import styles from "../app/page.module.css";
 import type { LiftPoll, UptimeStats } from "@/db/query";
 import type { LiftStatsSummary } from "@/lib/liftStats";
-import { prettyStatus, RUNNING_STATUSES, statusKind } from "@/lib/statusKinds";
+import { liftKind, prettyStatus } from "@/lib/statusKinds";
 import { percent } from "@/lib/tahoeTime";
-
-export function liftKind(status: string | null | undefined) {
-  return status && RUNNING_STATUSES.includes(status) ? "open" : statusKind(status);
-}
 
 export default function LiftStats({
   summary,
@@ -22,23 +18,30 @@ export default function LiftStats({
   const stats = new Map(summary.lifts.map((l) => [l.liftId, l]));
   const now = new Map(latest.map((p) => [p.lift_id, p]));
 
-  const rows = Array.from(new Set([...summary.lifts.map((l) => l.liftId), ...latest.map((p) => p.lift_id)])).map(
-    (id) => {
-      const s = stats.get(id);
-      const poll = now.get(id);
-      const up = uptime.get(id);
-      return {
-        id,
-        poll,
-        name: s?.name ?? poll?.lift_name ?? String(id),
-        area: s?.area ?? poll?.mountain_area_name ?? "",
-        daysPct: s ? percent(s.daysOpened, s.daysTracked) : null,
-        hoursPct: up ? percent(up.openCount, up.withinHoursCount) : null,
-      };
-    }
-  );
+  const rows = Array.from(
+    new Set([
+      ...summary.lifts.map((l) => l.liftId),
+      ...latest.map((p) => p.lift_id),
+    ]),
+  ).map((id) => {
+    const s = stats.get(id);
+    const poll = now.get(id);
+    const up = uptime.get(id);
+    return {
+      id,
+      poll,
+      name: s?.name ?? poll?.lift_name ?? String(id),
+      area: s?.area ?? poll?.mountain_area_name ?? "",
+      daysPct: s ? percent(s.daysOpened, s.daysTracked) : null,
+      hoursPct: up ? percent(up.openCount, up.withinHoursCount) : null,
+    };
+  });
   // Most reliable first
-  rows.sort((a, b) => (b.daysPct ?? -1) - (a.daysPct ?? -1) || (b.hoursPct ?? -1) - (a.hoursPct ?? -1));
+  rows.sort(
+    (a, b) =>
+      (b.daysPct ?? -1) - (a.daysPct ?? -1) ||
+      (b.hoursPct ?? -1) - (a.hoursPct ?? -1),
+  );
 
   if (rows.length === 0) {
     return <p className={styles.emptyState}>No lift data yet.</p>;
@@ -76,7 +79,10 @@ export default function LiftStats({
                 </span>
                 <span className={`${styles.liftStat} ${styles.liftNowCell}`}>
                   <span className={styles.liftNow}>
-                    <span className={`${styles.dot} ${styles[`bg_${kind}`]}`} aria-hidden="true" />
+                    <span
+                      className={`${styles.dot} ${styles[`bg_${kind}`]}`}
+                      aria-hidden="true"
+                    />
                     {r.poll ? prettyStatus(r.poll.status) : "Unknown"}
                   </span>
                 </span>

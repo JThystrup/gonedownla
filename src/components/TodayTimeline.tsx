@@ -1,9 +1,13 @@
 import styles from "../app/page.module.css";
 import type { SelectStatus } from "@/db/schema";
 import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
-import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
+import { POLL_MINUTES } from "@/lib/polling";
+import { clockToMinutes, minutesToClock, tahoeMinutes } from "@/lib/tahoeTime";
 
-const POLL_MINUTES = 5;
+// The timeline shows at least 7 AM to 6 PM, with an axis tick every 2 hours
+const DEFAULT_START_MIN = 7 * 60;
+const DEFAULT_END_MIN = 18 * 60;
+const TICK_EVERY_MIN = 2 * 60;
 
 // "off" = not running outside planned hours. Overnight the feed reports things
 // like "anticipated_weather_impact" or "scheduled", which aren't downtime.
@@ -16,13 +20,6 @@ const KIND_LABEL: Record<RunKind, string> = {
   scheduled: "Not open yet",
   off: "Outside planned hours",
 };
-
-function fmt(min: number) {
-  const h24 = Math.floor(min / 60) % 24;
-  const m = Math.round(min % 60);
-  const h = h24 % 12 || 12;
-  return `${h}:${String(m).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
-}
 
 function fmtDuration(min: number) {
   const h = Math.floor(min / 60);
@@ -37,12 +34,54 @@ interface Run {
   end: number;
 }
 
+// One line on how much of the planned window so far was actually open. Counted
+// from checks (5 min each) like the uptime tile, so the two always agree; the
+// drawn runs start at the first check, which can be a few minutes after opening.
+function summaryText({
+  polls,
+  runs,
+  open,
+  close,
+  plannedOpen,
+  nowMin,
+  openPolls,
+  kindOf,
+}: {
+  polls: SelectStatus[];
+  runs: Run[];
+  open: number | null;
+  close: number | null;
+  plannedOpen: string | null;
+  nowMin: number;
+  openPolls: number;
+  kindOf: (status: string) => StatusKind;
+}) {
+  if (open === null || close === null) return "No planned hours today.";
+
+  // Like the tile, skip in-hours checks that still say "scheduled": the feed
+  // usually lags a few minutes behind the opening time.
+  const lagging = polls.filter(
+    (p) => p.within_hours && kindOf(p.status) === "scheduled",
+  ).length;
+  const plannedSoFar = Math.max(
+    0,
+    Math.min(nowMin, close) - open - lagging * POLL_MINUTES,
+  );
+  if (plannedSoFar === 0) return `Planned to open at ${plannedOpen}.`;
+  if (runs.length === 0) return "No checks recorded today.";
+
+  const openInPlanned = Math.min(openPolls * POLL_MINUTES, plannedSoFar);
+  const soFar = nowMin < close ? " so far" : "";
+  return `Open ${fmtDuration(openInPlanned)} of ${fmtDuration(plannedSoFar)} planned${soFar}.`;
+}
+
 export default function TodayTimeline({
   polls,
   plannedOpen,
   plannedClose,
   now,
   openPolls,
+  kindOf = statusKind,
 }: {
   polls: SelectStatus[];
   plannedOpen: string | null;
@@ -50,16 +89,19 @@ export default function TodayTimeline({
   now: string;
   /** Today's open checks during planned hours, the same count the uptime tile uses */
   openPolls: number;
+  /** How to read a status; lifts pass liftKind so mid-station runs count as open */
+  kindOf?: (status: string) => StatusKind;
 }) {
   const open = plannedOpen ? clockToMinutes(plannedOpen) : null;
   const close = plannedClose ? clockToMinutes(plannedClose) : null;
   const nowMin = tahoeMinutes(now);
 
-  // Window: 7 AM–6 PM, widened to fit the planned hours if needed
-  const start = Math.min(7 * 60, open ?? Infinity);
-  const end = Math.max(18 * 60, close ?? -Infinity);
+  // Widen the default window to fit the planned hours if needed
+  const start = Math.min(DEFAULT_START_MIN, open ?? Infinity);
+  const end = Math.max(DEFAULT_END_MIN, close ?? -Infinity);
   const span = end - start;
-  const pos = (min: number) => `${((Math.min(Math.max(min, start), end) - start) / span) * 100}%`;
+  const pos = (min: number) =>
+    `${((Math.min(Math.max(min, start), end) - start) / span) * 100}%`;
   const width = (a: number, b: number) =>
     `${((Math.min(b, end) - Math.max(a, start)) / span) * 100}%`;
 
@@ -69,43 +111,44 @@ export default function TodayTimeline({
     if (!poll.created_at) return;
     const t = tahoeMinutes(poll.created_at);
     const next = polls[i + 1]?.created_at;
-    const tEnd = next ? Math.min(tahoeMinutes(next), t + POLL_MINUTES * 3) : Math.min(t + POLL_MINUTES, nowMin);
+    const tEnd = next
+      ? Math.min(tahoeMinutes(next), t + POLL_MINUTES * 3)
+      : Math.min(t + POLL_MINUTES, nowMin);
     if (tEnd <= start || t >= end) return;
-    const statusK = statusKind(poll.status);
-    const kind: RunKind = statusK !== "open" && poll.within_hours === false ? "off" : statusK;
+    const statusK = kindOf(poll.status);
+    const kind: RunKind =
+      statusK !== "open" && poll.within_hours === false ? "off" : statusK;
     const last = runs[runs.length - 1];
-    if (last && last.kind === kind && Math.abs(last.end - t) < 1) last.end = tEnd;
-    else runs.push({ kind, label: kind === "off" ? "Not running" : prettyStatus(poll.status), start: t, end: tEnd });
+    if (last && last.kind === kind && Math.abs(last.end - t) < 1)
+      last.end = tEnd;
+    else
+      runs.push({
+        kind,
+        label: kind === "off" ? "Not running" : prettyStatus(poll.status),
+        start: t,
+        end: tEnd,
+      });
   });
 
-  // Summary: how much of the planned window so far was actually open. Counted
-  // from checks (5 min each) like the uptime tile, so the two always agree; the
-  // drawn runs start at the first check, which can be a few minutes after opening.
-  let plannedSoFar = 0;
-  let openInPlanned = 0;
-  if (open !== null && close !== null) {
-    // Like the tile, skip in-hours checks that still say "scheduled": the feed
-    // usually lags a few minutes behind the opening time.
-    const lagging = polls.filter((p) => p.within_hours && statusKind(p.status) === "scheduled").length;
-    plannedSoFar = Math.max(0, Math.min(nowMin, close) - open - lagging * POLL_MINUTES);
-    openInPlanned = Math.min(openPolls * POLL_MINUTES, plannedSoFar);
-  }
-
   const ticks: number[] = [];
-  for (let m = Math.ceil(start / 120) * 120; m <= end; m += 120) ticks.push(m);
+  const firstTick = Math.ceil(start / TICK_EVERY_MIN) * TICK_EVERY_MIN;
+  for (let m = firstTick; m <= end; m += TICK_EVERY_MIN) ticks.push(m);
 
   const kindsShown = Array.from(new Set(runs.map((r) => r.kind)));
 
   return (
     <div>
       <p className={styles.timelineSummary}>
-        {open === null || close === null
-          ? "No planned hours today."
-          : plannedSoFar === 0
-            ? `Planned to open at ${plannedOpen}.`
-            : runs.length === 0
-              ? "No checks recorded today."
-            : `Open ${fmtDuration(openInPlanned)} of ${fmtDuration(plannedSoFar)} planned${close !== null && nowMin < close ? " so far" : ""}.`}
+        {summaryText({
+          polls,
+          runs,
+          open,
+          close,
+          plannedOpen,
+          nowMin,
+          openPolls,
+          kindOf,
+        })}
       </p>
 
       <div className={styles.timeline}>
@@ -136,30 +179,43 @@ export default function TodayTimeline({
                 className={`${styles.actualRun} ${styles[`bg_${r.kind}`]}`}
                 style={{ left: pos(r.start), width: width(r.start, r.end) }}
                 tabIndex={0}
-                data-tip={`${r.label} · ${fmt(r.start)} – ${fmt(r.end)}`}
+                data-tip={`${r.label} · ${minutesToClock(r.start)} – ${minutesToClock(r.end)}`}
               />
             ))}
             {runs.length > 0 && open !== null && close !== null && (
               <>
                 {/* Fade the parts of the day outside planned hours */}
-                <div className={styles.offHours} style={{ left: 0, width: pos(open) }} />
-                <div className={styles.offHours} style={{ left: pos(close), right: 0 }} />
+                <div
+                  className={styles.offHours}
+                  style={{ left: 0, width: pos(open) }}
+                />
+                <div
+                  className={styles.offHours}
+                  style={{ left: pos(close), right: 0 }}
+                />
               </>
             )}
-            {runs.length === 0 && <span className={styles.timelineEmpty}>No checks yet today</span>}
+            {runs.length === 0 && (
+              <span className={styles.timelineEmpty}>No checks yet today</span>
+            )}
           </div>
         </div>
 
         <div className={styles.timelineAxis}>
           {ticks.map((m) => (
             <span key={m} style={{ left: pos(m) }}>
-              {fmt(m).replace(":00", "")}
+              {minutesToClock(m).replace(":00", "")}
             </span>
           ))}
         </div>
 
         {nowMin > start && nowMin < end && (
-          <div className={styles.nowLine} style={{ left: `calc(var(--label-w) + (100% - var(--label-w)) * ${(nowMin - start) / span})` }}>
+          <div
+            className={styles.nowLine}
+            style={{
+              left: `calc(var(--label-w) + (100% - var(--label-w)) * ${(nowMin - start) / span})`,
+            }}
+          >
             <span>Now</span>
           </div>
         )}
@@ -171,7 +227,10 @@ export default function TodayTimeline({
             .filter((k) => kindsShown.includes(k))
             .map((k) => (
               <li key={k}>
-                <span className={`${styles.legendSwatch} ${styles[`bg_${k}`]}`} aria-hidden="true" />
+                <span
+                  className={`${styles.legendSwatch} ${styles[`bg_${k}`]}`}
+                  aria-hidden="true"
+                />
                 {KIND_LABEL[k]}
               </li>
             ))}
