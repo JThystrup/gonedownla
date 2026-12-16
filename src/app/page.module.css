@@ -356,6 +356,26 @@
   background: var(--status-scheduled);
 }
 
+.liftSide + .liftSide {
+  margin-top: 2rem;
+}
+
+.liftSideName {
+  margin: 0 0 0.75rem;
+  font-size: 1.35rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.liftSideName small {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
 .liftHead,
 .liftRow {
   display: grid;
@@ -903,6 +923,8 @@
   .liftPctLabel {
     display: inline;
     font-weight: 600;
+    font-size: 0.68rem;
+    white-space: nowrap;
     color: var(--text-muted);
   }
   .liftChevron {
