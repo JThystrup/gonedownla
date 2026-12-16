@@ -89,7 +89,7 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   );
 }
 
-// Three standout lifts for the All lifts page
+// Resort-wide percentages and standout lifts for the All lifts page
 export function LiftHighlights({
   lifts,
   uptime,
@@ -97,45 +97,68 @@ export function LiftHighlights({
   lifts: LiftOpeningStats[];
   uptime: Map<number, UptimeStats>;
 }) {
-  const opened = lifts.filter((l) => l.daysOpened >= 3);
-  if (opened.length < 2) return null;
+  // Only lifts that have opened this season, so lifts still waiting on snow don't drag it down
+  const opened = lifts.filter((l) => l.daysOpened > 0);
+  if (opened.length === 0) return null;
 
-  const onTimeRate = (l: LiftOpeningStats) => (l.plannedDays ? l.onTimeDays / l.plannedDays : -1);
-  const mostOnTime = [...opened].sort((a, b) => onTimeRate(b) - onTimeRate(a) || b.plannedDays - a.plannedDays)[0];
-  const lastToOpen = [...opened].sort((a, b) => (b.typicalOpen ?? 0) - (a.typicalOpen ?? 0))[0];
-  const pctOf = (l: LiftOpeningStats) => {
+  const hoursPct = (l: LiftOpeningStats) => {
     const u = uptime.get(l.liftId);
-    return u ? percent(u.openCount, u.withinHoursCount) ?? -1 : -1;
+    return u ? percent(u.openCount, u.withinHoursCount) ?? 0 : 0;
   };
-  const leastUptime = [...opened].sort((a, b) => pctOf(a) - pctOf(b))[0];
+  const daysPct = (l: LiftOpeningStats) => percent(l.daysOpened, l.daysTracked) ?? 0;
 
-  const tiles = [
-    {
-      label: "Most on time",
-      lift: mostOnTime,
-      note: `On time ${mostOnTime.onTimeDays} of ${mostOnTime.plannedDays} days`,
-    },
-    {
-      label: "Last to open",
-      lift: lastToOpen,
-      note: lastToOpen.typicalOpen !== null ? `Usually ${clock(lastToOpen.typicalOpen)}` : "",
-    },
-    {
-      label: "Down the most",
-      lift: leastUptime,
-      note: `Running ${pctOf(leastUptime)}% of planned hours`,
-    },
-  ];
+  const avgDays = Math.round(opened.reduce((sum, l) => sum + daysPct(l), 0) / opened.length);
+  let open = 0;
+  let planned = 0;
+  for (const l of opened) {
+    const u = uptime.get(l.liftId);
+    open += u?.openCount ?? 0;
+    planned += u?.withinHoursCount ?? 0;
+  }
+  const allHours = percent(open, planned);
+
+  const byHours = [...opened].sort((a, b) => hoursPct(b) - hoursPct(a) || daysPct(b) - daysPct(a));
+  const byDays = [...opened].sort((a, b) => daysPct(a) - daysPct(b) || hoursPct(a) - hoursPct(b));
+  // Different lifts in each tile, so one bad lift doesn't fill two of them
+  const downMost = [...byHours].reverse().find((l) => l !== byDays[0] && l !== byHours[0]);
+  const tiles =
+    opened.length >= 3 && downMost
+      ? [
+          { label: "Most reliable", lift: byHours[0], note: `${hoursPct(byHours[0])}% of planned hours` },
+          { label: "Fewest days open", lift: byDays[0], note: `Open ${daysPct(byDays[0])}% of the season` },
+          {
+            label: "Down the most",
+            lift: downMost,
+            note: `${hoursPct(downMost)}% of planned hours`,
+          },
+        ]
+      : [];
 
   return (
-    <section className={styles.tiles} aria-label="Highlights this season">
-      {tiles.map((t) => (
-        <Link key={t.label} href={`/lifts/${t.lift.liftId}`} className={`${styles.tile} ${styles.tileLink}`}>
-          <p className={styles.tileLabel}>{t.label}</p>
-          <p className={`${styles.tileValue} ${styles.tileName}`}>{t.lift.name}</p>
-          <p className={styles.tileNote}>{t.note}</p>
-        </Link>
-      ))}
-    </section>
+    <>
+      <section className={`${styles.tiles} ${styles.tiles2}`} aria-label="All lifts this season">
+        <div className={styles.tile}>
+          <p className={styles.tileLabel}>Of the season</p>
+          <p className={styles.tileValue}>{avgDays}%</p>
+          <p className={styles.tileNote}>Average lift opened on this share of days the resort ran</p>
+        </div>
+        <div className={styles.tile}>
+          <p className={styles.tileLabel}>Of planned hours</p>
+          <p className={styles.tileValue}>{allHours === null ? "—" : `${allHours}%`}</p>
+          <p className={styles.tileNote}>Of all lifts&apos; planned hours were running</p>
+        </div>
+      </section>
+      {tiles.length > 0 && (
+        <section className={styles.tiles} aria-label="Standout lifts this season">
+          {tiles.map((t) => (
+            <Link key={t.label} href={`/lifts/${t.lift.liftId}`} className={`${styles.tile} ${styles.tileLink}`}>
+              <p className={styles.tileLabel}>{t.label}</p>
+              <p className={`${styles.tileValue} ${styles.tileName}`}>{t.lift.name}</p>
+              <p className={styles.tileNote}>{t.note}</p>
+            </Link>
+          ))}
+        </section>
+      )}
+    </>
   );
 }
