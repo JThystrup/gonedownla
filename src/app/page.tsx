@@ -1,7 +1,15 @@
 import styles from "./page.module.css";
 import { getStatusSafe } from "@/lib/getStatus";
 import { getPlannedHours, isWithinOperatingHours } from "@/lib/operatingHours";
-import { prettyStatus, statusKind, type StatusKind } from "@/lib/statusKinds";
+import {
+  prettyStatus,
+  STATUS_HEADLINES,
+  statusKind,
+  type StatusKind,
+  type Tone,
+} from "@/lib/statusKinds";
+import { safe } from "@/lib/safe";
+import { liftPagesEnabled } from "@/lib/features";
 import {
   formatTahoeClock,
   formatTahoeDateTime,
@@ -23,11 +31,12 @@ import {
   type UptimeStats,
 } from "@/db/query";
 import type { SelectStatus } from "@/db/schema";
-import Logo from "@/components/Logo";
+import Link from "next/link";
 import StatTiles from "@/components/StatTiles";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 import SeasonHistory from "@/components/SeasonHistory";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -37,21 +46,6 @@ const EMPTY_STATS: UptimeStats = {
   openCount: 0,
   firstStatusDate: "",
 };
-
-// History should still render if one query fails, and vice versa
-async function safe<T>(
-  promise: Promise<T>,
-  fallback: T,
-): Promise<[T, boolean]> {
-  try {
-    return [await promise, true];
-  } catch (error) {
-    console.error("Query failed", error);
-    return [fallback, false];
-  }
-}
-
-type Tone = "good" | "warning" | "critical" | "neutral";
 
 function verdict(
   plannedNow: boolean,
@@ -98,13 +92,6 @@ function updatedText({
   return "Feed unavailable and no history yet";
 }
 
-const HEADLINES: Record<StatusKind, string> = {
-  open: "Open",
-  hold: "On hold",
-  closed: "Closed",
-  scheduled: "Not open yet",
-};
-
 export default async function Home() {
   const now = new Date();
   const season = seasonStart(now);
@@ -148,19 +135,7 @@ export default async function Home() {
 
   return (
     <>
-      <div className={styles.notice}>
-        Unofficial tracker. Not affiliated with or endorsed by Palisades Tahoe.
-      </div>
-      <header className={styles.topbar}>
-        <div className={styles.wrap}>
-          <span className={styles.brand}>
-            <Logo size={46} />
-            <span className={styles.wordmark}>
-              GoneDown<span>La</span>
-            </span>
-          </span>
-        </div>
-      </header>
+      <SiteHeader active="gondola" />
 
       <main className={`${styles.wrap} ${styles.main}`}>
         <h1 className={styles.pageTitle}>Base to Base Gondola</h1>
@@ -175,7 +150,7 @@ export default async function Home() {
           <h2 className={styles.bar}>Right now</h2>
           <div className={styles.panel}>
             <p className={`${styles.statusWord} ${styles[`kind_${kind}`]}`}>
-              {actualRaw ? HEADLINES[kind] : "Unknown"}
+              {actualRaw ? STATUS_HEADLINES[kind] : "Unknown"}
             </p>
             <p className={styles.verdict}>
               <span
@@ -250,17 +225,15 @@ export default async function Home() {
             </div>
           </section>
         )}
+
+        {liftPagesEnabled() && (
+          <Link href="/lifts" className={styles.moreLink}>
+            Every lift: opening times and uptime &rarr;
+          </Link>
+        )}
       </main>
 
-      <footer className={styles.footer}>
-        <div className={styles.wrap}>
-          <p>
-            GoneDownLa is an unofficial fan project, not affiliated with
-            Palisades Tahoe. Status is checked every 5 minutes from the
-            resort&apos;s public lift feed.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

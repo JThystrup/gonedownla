@@ -6,6 +6,10 @@ export const OPEN_STATUSES = [
   "no_offload_at_kt22",
 ];
 
+// For per-lift opening times. Treeline Cirque often runs to its mid station
+// only, which still counts as the lift opening that day.
+export const RUNNING_STATUSES = [...OPEN_STATUSES, "open_to_mid_station_only"];
+
 export type StatusKind = "open" | "hold" | "closed" | "scheduled";
 
 export function statusKind(status: string | null | undefined): StatusKind {
@@ -22,4 +26,21 @@ export function prettyStatus(status: string): string {
   if (status === "no_offload_at_kt22") return "No offload at KT-22";
   const s = status.replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Big status word for each kind
+export const STATUS_HEADLINES: Record<StatusKind, string> = {
+  open: "Open",
+  hold: "On hold",
+  closed: "Closed",
+  scheduled: "Not open yet",
+};
+
+export type Tone = "good" | "warning" | "critical" | "neutral";
+
+// Like statusKind, but a lift running to its mid station counts as open
+export function liftKind(status: string | null | undefined): StatusKind {
+  return status && RUNNING_STATUSES.includes(status)
+    ? "open"
+    : statusKind(status);
 }
