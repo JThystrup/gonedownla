@@ -27,13 +27,16 @@ copy)
   dump=$(mktemp)
   trap 'rm -f "$dump"' EXIT
   $compose exec -T db pg_dump -U gonedownla --no-owner --no-acl gonedownla >"$dump"
-  # One transaction, so a failed restore leaves Railway empty and `copy` can simply be run again.
-  remote_psql -q -1 -f - <"$dump"
   # Remember where the copied rows end, so `sync` knows which rows to fill in later.
-  remote_psql -q -c "create table railway_copy_marker as select
-      now() as copied_at,
-      coalesce((select max(created_at) from statuses), '-infinity') as statuses_max,
-      coalesce((select max(created_at) from lift_statuses), '-infinity') as lift_statuses_max"
+  cat >>"$dump" <<'SQL'
+create table public.railway_copy_marker as select
+  now() as copied_at,
+  coalesce((select max(created_at) from public.statuses), '-infinity') as statuses_max,
+  coalesce((select max(created_at) from public.lift_statuses), '-infinity') as lift_statuses_max;
+SQL
+  # Restore and marker in one transaction: if anything fails, Railway stays empty
+  # and `copy` can simply be run again.
+  remote_psql -q -1 -f - <"$dump"
   remote_psql -c "select (select count(*) from statuses) as statuses, (select count(*) from lift_statuses) as lift_statuses, * from railway_copy_marker"
   ;;
 sync)

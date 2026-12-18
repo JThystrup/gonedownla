@@ -32,7 +32,8 @@ async function poll(attempt = 1) {
       error.message,
     );
     // Right after a (re)start `next start` may not be listening yet: try again shortly.
-    if (attempt < 4) {
+    // Only when the app refused the connection; a timed-out request may still have recorded the poll.
+    if (error.cause?.code === "ECONNREFUSED" && attempt < 4) {
       await sleep(5_000);
       await poll(attempt + 1);
     }
@@ -40,8 +41,8 @@ async function poll(attempt = 1) {
 }
 
 // Poll on the clock (every 5 minutes at :00, :05, ... by default), not relative to when the
-// container started. A redeploy then keeps the same schedule instead of adding an extra
-// poll, since the new container waits for the next slot the old one would have used.
+// container started, so a redeploy keeps the same schedule. A slot is only recorded twice
+// if the old and new containers are both running when it comes up.
 const msUntilNextSlot = () => intervalMs - (Date.now() % intervalMs);
 
 for (;;) {
