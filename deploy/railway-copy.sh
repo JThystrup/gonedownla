@@ -23,15 +23,22 @@ copy)
     echo "Railway database already has the tables; not copying over them." >&2
     exit 1
   fi
-  $compose exec -T db pg_dump -U gonedownla --no-owner --no-acl gonedownla | remote_psql -q
+  # Dump to a file first: plain sh has no pipefail, so a failed pg_dump in a pipe would go unnoticed.
+  dump=$(mktemp)
+  trap 'rm -f "$dump"' EXIT
+  $compose exec -T db pg_dump -U gonedownla --no-owner --no-acl gonedownla >"$dump"
+  # One transaction, so a failed restore leaves Railway empty and `copy` can simply be run again.
+  remote_psql -q -1 -f - <"$dump"
   # Remember where the copied rows end, so `sync` knows which rows to fill in later.
   remote_psql -q -c "create table railway_copy_marker as select
       now() as copied_at,
-      (select max(created_at) from statuses) as statuses_max,
-      (select max(created_at) from lift_statuses) as lift_statuses_max"
+      coalesce((select max(created_at) from statuses), '-infinity') as statuses_max,
+      coalesce((select max(created_at) from lift_statuses), '-infinity') as lift_statuses_max"
   remote_psql -c "select (select count(*) from statuses) as statuses, (select count(*) from lift_statuses) as lift_statuses, * from railway_copy_marker"
   ;;
 sync)
+  rows=$(mktemp)
+  trap 'rm -f "$rows"' EXIT
   for table in statuses lift_statuses; do
     if [ $table = statuses ]; then
       cols="status, within_hours, created_at"
@@ -43,8 +50,8 @@ sync)
     from=$(remote_psql -tAc "select ${table}_max from railway_copy_marker")
     to=$(remote_psql -tAc "select coalesce(min(created_at), now()) from $table where created_at > '$from'")
     echo "$table: filling rows after $from and before $to"
-    local_psql -c "\\copy (select $cols from $table where created_at > '$from' and created_at < '$to' order by created_at) to stdout" \
-      | remote_psql -c "\\copy $table ($cols) from stdin"
+    local_psql -c "\\copy (select $cols from $table where created_at > '$from' and created_at < '$to' order by created_at) to stdout" >"$rows"
+    remote_psql -c "\\copy $table ($cols) from stdin" <"$rows"
   done
   remote_psql -c "select (select count(*) from statuses) as statuses, (select count(*) from lift_statuses) as lift_statuses"
   ;;

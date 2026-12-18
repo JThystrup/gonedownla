@@ -1,4 +1,4 @@
-// Calls this app's own /api/cron every POLL_INTERVAL_SECONDS (default 300),
+// Calls this app's own /api/cron every POLL_INTERVAL_SECONDS (default 300), on the clock,
 // so a single container both serves the site and records the lift statuses.
 // Started alongside `next start` by the Dockerfile; does nothing unless ENABLE_POLLER=1.
 
@@ -16,7 +16,7 @@ if (!secret) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function poll() {
+async function poll(attempt = 1) {
   try {
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${secret}` },
@@ -31,13 +31,20 @@ async function poll() {
       `[poller] ${new Date().toISOString()} failed:`,
       error.message,
     );
+    // Right after a (re)start `next start` may not be listening yet: try again shortly.
+    if (attempt < 4) {
+      await sleep(5_000);
+      await poll(attempt + 1);
+    }
   }
 }
 
-// Give `next start` a moment to come up before the first poll.
-await sleep(15_000);
+// Poll on the clock (every 5 minutes at :00, :05, ... by default), not relative to when the
+// container started. A redeploy then keeps the same schedule instead of adding an extra
+// poll, since the new container waits for the next slot the old one would have used.
+const msUntilNextSlot = () => intervalMs - (Date.now() % intervalMs);
+
 for (;;) {
-  const started = Date.now();
+  await sleep(msUntilNextSlot());
   await poll();
-  await sleep(Math.max(0, intervalMs - (Date.now() - started)));
 }
