@@ -1,3 +1,5 @@
+import { clockToMinutes, tahoeMinutes } from "@/lib/tahoeTime";
+
 // The feed switched from sentence case to snake_case in Nov 2024
 export const OPEN_STATUSES = [
   "Open",
@@ -43,4 +45,28 @@ export function liftKind(status: string | null | undefined): StatusKind {
   return status && RUNNING_STATUSES.includes(status)
     ? "open"
     : statusKind(status);
+}
+
+// A lift's status as of a poll, in words. The feed says "scheduled" whenever
+// a lift is due to run next (overnight too), so say when instead.
+export function liftStatusLabel(poll: {
+  status: string;
+  within_hours: boolean | null;
+  planned_open: string | null;
+  created_at: Date | string | null;
+}): string {
+  if (poll.status.toLowerCase() === "scheduled") {
+    if (poll.within_hours) return "Not open yet";
+    // Before today's opening we know the time; after closing it's tomorrow's
+    const open = poll.planned_open ? clockToMinutes(poll.planned_open) : null;
+    if (
+      open !== null &&
+      poll.created_at &&
+      tahoeMinutes(poll.created_at) < open
+    ) {
+      return `Opens ${poll.planned_open}`;
+    }
+    return "Scheduled to open";
+  }
+  return prettyStatus(poll.status);
 }

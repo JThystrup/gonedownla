@@ -22,7 +22,7 @@ import { liftPagesEnabled } from "@/lib/features";
 import { computeLiftStats, type LiftOpeningStats } from "@/lib/liftStats";
 import { afterResort, lateness } from "@/lib/liftFormat";
 import { safe } from "@/lib/safe";
-import { liftKind, prettyStatus, STATUS_HEADLINES } from "@/lib/statusKinds";
+import { liftKind, liftStatusLabel, STATUS_HEADLINES } from "@/lib/statusKinds";
 import {
   formatTahoeClock,
   formatTahoeLongDay,
@@ -112,7 +112,7 @@ export default async function LiftPage({
               {STATUS_HEADLINES[kind]}
             </p>
             <p className={styles.updated}>
-              {prettyStatus(latest.status)}
+              {liftStatusLabel(latest)}
               {latest.created_at &&
                 ` · from the lift feed at ${formatTahoeClock(latest.created_at)}`}
               {latest.planned_open && latest.planned_close

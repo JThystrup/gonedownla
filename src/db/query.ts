@@ -351,7 +351,10 @@ export async function getLiftTodayStatuses(
     .orderBy(liftStatuses.created_at);
 }
 
-// Same as getUptimeStats, for one lift (or every lift, keyed by lift id)
+const liftDay = sql`to_char(${liftStatuses.created_at} at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')`;
+const liftDayRaw = sql`to_char(created_at at time zone ${TAHOE_TZ}, 'YYYY-MM-DD')`;
+
+// Same as getUptimeStats, for every lift (keyed by lift id)
 export async function getLiftUptime(
   since: Date,
 ): Promise<Map<number, UptimeStats>> {
@@ -367,7 +370,19 @@ export async function getLiftUptime(
       firstStatusDate: min(liftStatuses.created_at),
     })
     .from(liftStatuses)
-    .where(gte(liftStatuses.created_at, since))
+    .where(
+      and(
+        gte(liftStatuses.created_at, since),
+        // Only days the lift ran at some point. Days it never opened (still
+        // closed for the season) are what "of season" counts; here they'd
+        // turn a lift that ran perfectly once it opened into 38%.
+        sql`(${liftStatuses.lift_id}, ${liftDay}) in (
+          select lift_id, ${liftDayRaw}
+          from lift_statuses
+          where status in (${runningList}) and created_at >= ${since.toISOString()}
+        )`,
+      ),
+    )
     .groupBy(liftStatuses.lift_id);
 
   return new Map(

@@ -3,7 +3,7 @@ import Link from "next/link";
 import styles from "../app/page.module.css";
 import type { LiftPoll, UptimeStats } from "@/db/query";
 import type { LiftStatsSummary } from "@/lib/liftStats";
-import { liftKind, prettyStatus } from "@/lib/statusKinds";
+import { liftKind, liftStatusLabel } from "@/lib/statusKinds";
 import { percent } from "@/lib/tahoeTime";
 import { liftSide, SIDES } from "@/lib/liftSides";
 
@@ -116,7 +116,7 @@ export default function LiftStats({
                             className={`${styles.dot} ${styles[`bg_${kind}`]}`}
                             aria-hidden="true"
                           />
-                          {r.poll ? prettyStatus(r.poll.status) : "Unknown"}
+                          {r.poll ? liftStatusLabel(r.poll) : "Unknown"}
                         </span>
                       </span>
                       <span
