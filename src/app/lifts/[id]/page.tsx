@@ -20,13 +20,12 @@ import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 import { liftPagesEnabled } from "@/lib/features";
 import { computeLiftStats, type LiftOpeningStats } from "@/lib/liftStats";
-import { afterResort, lateness } from "@/lib/liftFormat";
+import { afterResort, lateness, openingTime } from "@/lib/liftFormat";
 import { safe } from "@/lib/safe";
 import { liftKind, liftStatusLabel, STATUS_HEADLINES } from "@/lib/statusKinds";
 import {
   formatTahoeClock,
   formatTahoeLongDay,
-  minutesToClock,
   percent,
   seasonStart,
   tahoeDayKey,
@@ -156,10 +155,12 @@ export default async function LiftPage({
             <p className={styles.tileLabel}>Usually opens</p>
             <p className={`${styles.tileValue} ${styles.tileValueSm}`}>
               {stats?.typicalOpen != null
-                ? minutesToClock(stats.typicalOpen)
+                ? openingTime(stats.typicalOpen, stats.typicalPlanned)
                 : "—"}
             </p>
-            <p className={styles.tileNote}>Median first open time</p>
+            <p className={styles.tileNote}>
+              Checked every 5 minutes, so to within 5 minutes
+            </p>
           </div>
           <div className={styles.tile}>
             <p className={styles.tileLabel}>Vs planned</p>

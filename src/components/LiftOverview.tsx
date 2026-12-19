@@ -10,10 +10,10 @@ import {
   type LiftOpeningDay,
   type LiftOpeningStats,
 } from "@/lib/liftStats";
-import { duration } from "@/lib/liftFormat";
+import { duration, openingTime } from "@/lib/liftFormat";
 import { countsInResortTotals } from "@/lib/liftSides";
 import type { Tone } from "@/lib/statusKinds";
-import { minutesToClock, percent } from "@/lib/tahoeTime";
+import { percent } from "@/lib/tahoeTime";
 
 // Sunday and Saturday, as Date.getUTCDay() numbers them
 const WEEKEND_DAYS = [0, 6];
@@ -102,19 +102,25 @@ export function OpeningBreakdown({ lift }: { lift: LiftOpeningStats }) {
   const facts = [
     {
       label: "Earliest",
-      value: opens.length ? minutesToClock(Math.min(...opens)) : "—",
+      value: opens.length
+        ? openingTime(Math.min(...opens), lift.typicalPlanned)
+        : "—",
     },
     {
       label: "Latest",
-      value: opens.length ? minutesToClock(Math.max(...opens)) : "—",
+      value: opens.length
+        ? openingTime(Math.max(...opens), lift.typicalPlanned)
+        : "—",
     },
     {
       label: "Weekdays usually",
-      value: weekdays !== null ? minutesToClock(weekdays) : "—",
+      value:
+        weekdays !== null ? openingTime(weekdays, lift.typicalPlanned) : "—",
     },
     {
       label: "Weekends usually",
-      value: weekends !== null ? minutesToClock(weekends) : "—",
+      value:
+        weekends !== null ? openingTime(weekends, lift.typicalPlanned) : "—",
     },
   ];
 

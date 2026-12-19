@@ -103,7 +103,7 @@ describe("lift wording", () => {
   it("compares with the resort, long and short", () => {
     expect(afterResort(42)).toBe("42 min after the resort");
     expect(afterResort(42, { short: true })).toBe("42 min after");
-    expect(afterResort(-3, { short: true })).toBe("With");
+    expect(afterResort(-3, { short: true })).toBe("Same time");
   });
 });
 

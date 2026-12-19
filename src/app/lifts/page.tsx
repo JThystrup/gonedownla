@@ -101,10 +101,11 @@ export default async function LiftsPage() {
               share of its planned hours it was running. &ldquo;Usually
               opens&rdquo; is the median time each lift was first seen open over{" "}
               {summary.resortDays} {summary.resortDays === 1 ? "day" : "days"}{" "}
-              the resort ran, checked every {POLL_MINUTES} minutes. On time
-              means within {ON_TIME_MINUTES} minutes of its planned opening. The
-              resort&apos;s opening is the planned time most lifts share that
-              day.
+              the resort ran, checked every {POLL_MINUTES} minutes, so it can be
+              up to {POLL_MINUTES} minutes behind the real opening: times marked
+              ~ are rounded to 5 minutes. On time means within {ON_TIME_MINUTES}{" "}
+              minutes of its planned opening. The resort&apos;s opening is the
+              planned time most lifts share that day.
             </p>
           </div>
         </section>

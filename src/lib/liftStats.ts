@@ -49,6 +49,8 @@ export interface LiftOpeningStats {
   vsResort: number | null;
   /** Median clock time the lift first opened, minutes after midnight */
   typicalOpen: number | null;
+  /** Median planned opening, minutes after midnight; null without posted hours */
+  typicalPlanned: number | null;
   /** false when the feed never posted hours for this lift */
   hasHours: boolean;
   /** Every day that counted, oldest first */
@@ -193,6 +195,9 @@ export function computeLiftStats(
       onTimeDays,
       vsResort: median(vsResort),
       typicalOpen: median(openTimes),
+      typicalPlanned: median(
+        tracked.flatMap((t) => (t.planned !== null ? [t.planned] : [])),
+      ),
       hasHours: days.some((d) => d.plannedOpen),
       days: tracked,
     });
