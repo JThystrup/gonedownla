@@ -19,6 +19,20 @@ Expected cost: the Hobby plan, $5/month, which includes $5 of usage; this app sh
 | `CRON_SECRET`     | a long random string (`openssl rand -hex 32`)              |
 | `ENABLE_POLLER`   | `0` until the old database is copied, then `1`             |
 | `SHOW_LIFT_PAGES` | leave unset (per-lift pages stay hidden until next season) |
+| `STATS_PASSWORD`  | password for the private visitor stats at `/internal`      |
+| `VISITOR_SALT`    | optional; a long random string for the visitor hash        |
+
+## Private visitor stats
+
+`/internal` shows unique visitors per day, new vs returning, pages, referring sites and
+countries. The browser asks for a password: any user name, and `STATS_PASSWORD` as the
+password. Without `STATS_PASSWORD` the page doesn't exist (404). It is never linked from
+the site and asks search engines not to index it.
+
+Each page view by a real browser (bots, link previews, health checks and prefetches are
+left out) is stored in `page_views` with a 32-character keyed hash of IP + browser
+(`VISITOR_SALT`, or `CRON_SECRET` if that isn't set), never the IP itself. Changing the
+salt makes everyone count as new from then on.
 
 ## Moving from the old server without losing polls
 

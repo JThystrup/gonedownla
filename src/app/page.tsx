@@ -10,6 +10,7 @@ import {
 } from "@/lib/statusKinds";
 import { safe } from "@/lib/safe";
 import { liftPagesEnabled } from "@/lib/features";
+import { recordVisit } from "@/lib/recordVisit";
 import {
   formatTahoeClock,
   formatTahoeDateTime,
@@ -93,6 +94,7 @@ function updatedText({
 }
 
 export default async function Home() {
+  await recordVisit("/");
   const now = new Date();
   const season = seasonStart(now);
   const [
