@@ -19,6 +19,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import TodayTimeline from "@/components/TodayTimeline";
 import DailyHistory from "@/components/DailyHistory";
 import { liftPagesEnabled } from "@/lib/features";
+import { recordVisit } from "@/lib/recordVisit";
 import { computeLiftStats, type LiftOpeningStats } from "@/lib/liftStats";
 import { afterResort, lateness } from "@/lib/liftFormat";
 import { safe } from "@/lib/safe";
@@ -81,6 +82,7 @@ export default async function LiftPage({
     safe(getLiftUptime(season), new Map<number, UptimeStats>()),
   ]);
   if (!latest) notFound();
+  await recordVisit(`/lifts/${liftId}`);
 
   const stats = computeLiftStats(days, todayKey).lifts.find(
     (l) => l.liftId === liftId,

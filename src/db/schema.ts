@@ -43,3 +43,25 @@ export const liftStatuses = pgTable(
 
 export type SelectLiftStatus = typeof liftStatuses.$inferSelect;
 export type InsertLiftStatus = typeof liftStatuses.$inferInsert;
+
+// One row per page view by a real browser, for the private stats page.
+// `visitor` is a keyed hash of IP + browser, never the IP itself, so the same
+// person counts once per day (and can be counted across days) without cookies.
+export const pageViews = pgTable(
+  "page_views",
+  {
+    id: serial("id").primaryKey(),
+    path: varchar("path", { length: 255 }).notNull(),
+    visitor: varchar("visitor", { length: 32 }).notNull(),
+    // Only the referring site's host name, e.g. "www.reddit.com"
+    referrer: varchar("referrer", { length: 255 }),
+    // Two-letter country code from Cloudflare
+    country: varchar("country", { length: 2 }),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("page_views_created_at_idx").on(t.created_at)],
+);
+
+export type InsertPageView = typeof pageViews.$inferInsert;

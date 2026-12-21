@@ -14,6 +14,7 @@ import LiftStats from "@/components/LiftStats";
 import { LiftHighlights } from "@/components/LiftOverview";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { liftPagesEnabled } from "@/lib/features";
+import { recordVisit } from "@/lib/recordVisit";
 import { computeLiftStats, ON_TIME_MINUTES } from "@/lib/liftStats";
 import { POLL_MINUTES } from "@/lib/polling";
 import { safe } from "@/lib/safe";
@@ -38,6 +39,7 @@ export function generateMetadata(): Metadata {
 
 export default async function LiftsPage() {
   if (!liftPagesEnabled()) notFound();
+  await recordVisit("/lifts");
 
   const now = new Date();
   const season = seasonStart(now);
